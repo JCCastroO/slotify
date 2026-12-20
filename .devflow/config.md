@@ -1,74 +1,92 @@
 # devflow config
-<!-- Fill in every <...>. Write "none" where nothing applies.
-     When done, run /devflow:check. Comments are for you; agents ignore them. -->
 
 ## Project
+
 - Name: slotify
-- Description: <one or two sentences: what it is and who uses it>
+- Description: A booking API for local businesses (barbershops, clinics, sports courts) where the core challenge is ensuring that no two customers ever book the same time slot, even when faced with hundreds of simultaneous requests.
 - Default branch: main
 
 ## Task manager
+
 <!-- read by: product-owner, /devflow:plan, /devflow:next-task -->
-- Tool: <tool>
-  <!-- options: clickup | jira | github-issues | azure-boards -->
-- Location: <where tasks live>
-  <!-- clickup: list id or URL · jira: project key (PAY) · github-issues: owner/repo, optionally "+ project 3"
-       azure-boards: org/project, optionally "+ area path team\api" -->
+
+- Tool: github-issues
+- Location: JCCastroO/slotify + project 7
 - Status mapping:
-  <!-- the status name in YOUR tool for each devflow stage
-       azure-boards Agile: New / Active / Resolved / Closed · Scrum: New / Approved / Committed / Done
-       github-issues without a project: labels status:backlog, status:ready, ... -->
-  - Backlog: <status>
-  - Ready: <status>
-  - In Progress: <status>
-  - In Review: <status>
-  - Done: <status>
-- Task text language: <language>
-  <!-- options: English | Português | Español | ... -->
+  - Backlog: Backlog
+  - Ready: Ready
+  - In Progress: In Progress
+  - In Review: In Review
+  - Done: Done
+- Task text language: English
 
 ## Product
+
 <!-- read by: product-owner -->
-- Users / audience: <who uses the product>
+
+- Users / audience: client, professional, owner
 - Max task size: one PR, under one day of work
-- Extra definition of done: <none | e.g. OpenAPI updated, metrics added, docs updated>
+- Extra definition of done: OpenAPI/Swagger doc updated, Metrics added
 
 ## Stack
+
 <!-- read by: architect, developer, qa-reviewer -->
-- Language: <language and version>
-  <!-- e.g. C# 13 / .NET 9 · TypeScript 5 / Node 22 · Python 3.13 · Java 21 · Go 1.23 -->
-- Frameworks: <frameworks>
-  <!-- e.g. ASP.NET Core, EF Core · NestJS, Prisma · FastAPI, SQLAlchemy · Spring Boot -->
-- Data / messaging: <none | e.g. PostgreSQL, Redis, Azure Service Bus, Kafka>
-- Test framework: <e.g. xUnit · Jest/Vitest · pytest · JUnit 5>
-- Build: `<command>`
-- Test: `<command>`
-- Lint/format: `<command | none>`
+
+- Language: .NET 10
+- Frameworks: ASP.NET Core, EF Core
+- Data / messaging: PostgreSQL, Redis, RabbitMQ
+- Test framework: xUnit, Testcontainers, k6
+- Build: `dotnet build`
+- Test: `dotnet test`
+- Lint/format: none
 
 ## Architecture
+
 <!-- read by: architect, developer, qa-reviewer -->
-- Style: <style>
-  <!-- options: Clean Architecture | Hexagonal (ports & adapters) | Vertical Slice | Layered (N-tier)
-       | Modular monolith | Microservices | MVC | other: describe -->
-- Layout: <projects/folders and what goes where>
-- Dependency rule: <who may depend on whom, or "none">
-- Patterns to use: <none | e.g. CQRS, Mediator, Repository per aggregate, Result<T>, DDD aggregates, Outbox, Options>
-- Patterns to avoid: <none | e.g. generic repository, service locator, logic in controllers>
+
+- Style: Modular monolith
+- Layout:
+  Modules, one per business area:
+  - Catalog: businesses, professionals, services and working hours.
+  - Booking: availability and reservations. This is the core, where the double booking protection lives.
+  - Payments: the simulated Pix deposit and its webhook.
+  - Notifications: email reminders.
+  - Identity: users and roles (client, professional, owner).
+- Dependency rule:
+  Rules that make it a real modular monolith
+  - Each module has its own project folders, such as Booking.Domain, Booking.Application, Booking.Infrastructure, plus a small Booking.Contracts project that is the only thing other modules may reference.
+  - Each module owns its own database schema in PostgreSQL (booking, payments and so on). No module reads another module's tables.
+  - Modules talk in two ways: synchronous calls through the contracts, and integration events (like PaymentConfirmed) through an in-process bus with the Outbox pattern.
+  - Architecture tests (NetArchTest or ArchUnitNET) fail the build if one module references another module's internals. Interviewers love this because it proves the boundaries are enforced, not just drawn.
+- Patterns to use: Mediator, Repository per aggregate, Result<T>, DDD aggregates, Outbox, Design Patterns, SOLID, Clean Code, TDD
+- Patterns to avoid: Generic repository, God classes
 - ADR folder: docs/adr
 
 ## Conventions
+
 <!-- read by: developer, qa-reviewer -->
-- Naming: <none | rules>
-- Error handling: <none | e.g. Result<T> inside, ProblemDetails at the API edge>
-- Logging / observability: <none | e.g. structured logs, OpenTelemetry>
-- API style: <none | e.g. /v1/ prefix, kebab-case routes>
+
+- Naming: none
+- Error handling: Result<T> inside, ProblemDetails at the API edge
+- Logging / observability: structured logs, OpenTelemetry
+- API style: /v1/ prefix, kebab-case routes
 
 ## Agent notes
+
 <!-- extra rules for one agent: things it must always or never do. "none" is fine. -->
+
 ### product-owner
-- <none | notes>
+
+- none
+
 ### architect
-- <none | notes>
+
+- none
+
 ### developer
-- <none | notes>
+
+- none
+
 ### qa-reviewer
-- <none | notes>
+
+- none

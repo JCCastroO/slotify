@@ -1,2 +1,45 @@
 <Solution>
+  <Folder Name="/01 - Presentation/">
+    <Project Path="src/Slotify.Api/Slotify.Api.csproj" />
+    <Project Path="src/Slotify.AppHost/Slotify.AppHost.csproj" />
+    <Project Path="src/Slotify.ServiceDefaults/Slotify.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/02 - Booking/">
+    <Project Path="src/booking/Slotify.Booking.Application/Slotify.Booking.Application.csproj" />
+    <Project Path="src/booking/Slotify.Booking.Contracts/Slotify.Booking.Contracts.csproj" />
+    <Project Path="src/booking/Slotify.Booking.Domain/Slotify.Booking.Domain.csproj" />
+    <Project Path="src/booking/Slotify.Booking.Infrastructure/Slotify.Booking.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/03 - Catalog/">
+    <Project Path="src/catalog/Slotify.Catalog.Application/Slotify.Catalog.Application.csproj" />
+    <Project Path="src/catalog/Slotify.Catalog.Contracts/Slotify.Catalog.Contracts.csproj" />
+    <Project Path="src/catalog/Slotify.Catalog.Domain/Slotify.Catalog.Domain.csproj" />
+    <Project Path="src/catalog/Slotify.Catalog.Infrastructure/Slotify.Catalog.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/04 - Identity/">
+    <Project Path="src/identity/Slotify.Identity.Application/Slotify.Identity.Application.csproj" />
+    <Project Path="src/identity/Slotify.Identity.Contracts/Slotify.Identity.Contracts.csproj" />
+    <Project Path="src/identity/Slotify.Identity.Domain/Slotify.Identity.Domain.csproj" />
+    <Project Path="src/identity/Slotify.Identity.Infrastructure/Slotify.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/05 - Notifications/">
+    <Project Path="src/notifications/Slotify.Notifications.Application/Slotify.Notifications.Application.csproj" />
+    <Project Path="src/notifications/Slotify.Notifications.Contracts/Slotify.Notifications.Contracts.csproj" />
+    <Project Path="src/notifications/Slotify.Notifications.Domain/Slotify.Notifications.Domain.csproj" />
+    <Project Path="src/notifications/Slotify.Notifications.Infrastructure/Slotify.Notifications.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/06 - Payments/">
+    <Project Path="src/payments/Slotify.Payments.Application/Slotify.Payments.Application.csproj" />
+    <Project Path="src/payments/Slotify.Payments.Contracts/Slotify.Payments.Contracts.csproj" />
+    <Project Path="src/payments/Slotify.Payments.Domain/Slotify.Payments.Domain.csproj" />
+    <Project Path="src/payments/Slotify.Payments.Infrastructure/Slotify.Payments.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/10 - Tests/">
+    <Project Path="tests/Slotify.Booking.Tests/Slotify.Booking.Tests.csproj" />
+    <Project Path="tests/Slotify.Catalog.Tests/Slotify.Catalog.Tests.csproj" />
+    <Project Path="tests/Slotify.Identity.Tests/Slotify.Identity.Tests.csproj" />
+    <Project Path="tests/Slotify.Notifications.Tests/Slotify.Notifications.Tests.csproj" />
+    <Project Path="tests/Slotify.Payments.Tests/Slotify.Payments.Tests.csproj" />
+    <Project Path="tests/Slotify.Architecture.Tests/Slotify.Architecture.Tests.csproj" />
+  </Folder>
 </Solution>
