@@ -1,3 +1,5 @@
+using Slotify.Api.Endpoints;
+using Slotify.Api.Errors;
 using Slotify.Booking.Infrastructure;
 using Slotify.Catalog.Infrastructure;
 using Slotify.Identity.Infrastructure;
@@ -16,6 +18,7 @@ builder.AddIdentityModule();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddResultProblemDetails();
 
 var app = builder.Build();
 
@@ -38,6 +41,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.MapBookingPing();
 
 var summaries = new[]
 {

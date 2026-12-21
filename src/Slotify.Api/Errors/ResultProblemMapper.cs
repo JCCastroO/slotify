@@ -1,0 +1,106 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Slotify.Api.Errors;
+
+internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<ResultProblemMapper> logger)
+{
+    public const string CodeDataKey = "slotify.error.code";
+
+    public const string FieldErrorsDataKey = "slotify.error.field_errors";
+
+    public const string FallbackErrorCode = "api.unexpected.unknown";
+
+    private const string UnexpectedTitle = "An unexpected error occurred.";
+
+    private const string UnexpectedDetail = "The server could not complete the request.";
+
+    private const string RfcBase = "https://tools.ietf.org/html/rfc9110#section-";
+
+    public IResult Map(Exception? error, HttpContext http)
+    {
+        if (!TryReadCode(error, out var code, out var category))
+        {
+            logger.LogWarning(
+                error,
+                "Failed result without a valid error code or category ({ErrorType}); mapped to 500",
+                error?.GetType().Name ?? "none");
+            return Unexpected(FallbackErrorCode, http);
+        }
+
+        return category switch
+        {
+            "validation" => Validation(error!, code, http),
+            "business" => Problem(StatusCodes.Status422UnprocessableEntity, "The request violates a business rule.", "15.5.21", error!.Message, code, http),
+            "not_found" => Problem(StatusCodes.Status404NotFound, "The resource was not found.", "15.5.5", error!.Message, code, http),
+            "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http),
+            _ => Unexpected(code, http),
+        };
+    }
+
+    private static bool TryReadCode(Exception? error, out string code, out string category)
+    {
+        code = string.Empty;
+        category = string.Empty;
+
+        if (error?.Data[CodeDataKey] is not string candidate)
+        {
+            return false;
+        }
+
+        var match = CodeRegex().Match(candidate);
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        code = candidate;
+        category = match.Groups["category"].Value;
+        return true;
+    }
+
+    private IResult Validation(Exception error, string code, HttpContext http)
+    {
+        var fieldErrors = error.Data[FieldErrorsDataKey] is Dictionary<string, string[]> source
+            ? new Dictionary<string, string[]>(source)
+            : new Dictionary<string, string[]>();
+
+        metrics.FailedResult(StatusCodes.Status400BadRequest, code);
+
+        return TypedResults.ValidationProblem(
+            fieldErrors,
+            detail: error.Message,
+            instance: http.Request.Path,
+            title: "One or more validation errors occurred.",
+            type: RfcBase + "15.5.1",
+            extensions: Extensions(code, http));
+    }
+
+    private IResult Unexpected(string code, HttpContext http) =>
+        Problem(StatusCodes.Status500InternalServerError, UnexpectedTitle, "15.6.1", UnexpectedDetail, code, http);
+
+    private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http)
+    {
+        metrics.FailedResult(status, code);
+
+        return TypedResults.Problem(new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Type = RfcBase + section,
+            Detail = detail,
+            Instance = http.Request.Path,
+            Extensions = Extensions(code, http),
+        });
+    }
+
+    private static Dictionary<string, object?> Extensions(string code, HttpContext http) => new()
+    {
+        ["code"] = code,
+        ["traceId"] = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier,
+    };
+
+    [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
+    private static partial Regex CodeRegex();
+}
