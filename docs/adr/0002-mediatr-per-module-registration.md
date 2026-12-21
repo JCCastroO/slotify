@@ -18,8 +18,19 @@ talk synchronously through `<Module>.Contracts` and asynchronously through integ
 events on an in-process bus with the Outbox pattern. Each module must be registrable
 on its own, and the host (`Slotify.Api`) composes them.
 
-Not verified: that `12.5.0` restores and runs on `net10.0`, and how multiple
-`AddMediatR` calls behave in that version. The developer checks both.
+Verified facts (2026-12-21, issue #6):
+
+- MediatR 12.5.0 is licensed Apache-2.0 (nuspec: `<license type="expression">Apache-2.0`,
+  https://licenses.nuget.org/Apache-2.0). It ships `net6.0` and `netstandard2.0` assets,
+  with no `net10.0` target. It restores and runs on `net10.0` through the `net6.0` asset:
+  the Booking tests build the provider, send a request and get the handler's result.
+- Calling `AddMediatR` once per module, each with its own assembly, gives a single
+  `IMediator` registration that dispatches to handlers from every assembly. The fallback
+  in decision 3 is not needed. Covered by
+  `One_add_mediatr_call_per_module_yields_a_single_mediator_with_all_handlers`.
+- Handlers may be `internal`: the assembly scan finds them.
+- `Add<Module>Module(this IHostApplicationBuilder)` needs
+  `<FrameworkReference Include="Microsoft.AspNetCore.App" />` in Infrastructure.
 
 ## Decision (proposed)
 
