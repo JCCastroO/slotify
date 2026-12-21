@@ -206,12 +206,12 @@ Facts known about .NET 10 time zones (to be verified on both OSes by T1, see "Ve
 
 The section 3 rule (pre-check, then `TryFindSystemTimeZoneById`, `HasIanaId`, ordinal
 `zone.Id == input`) was run with a small script on both OSes. The unit tests in
-`Slotify.Catalog.Tests` (42 tests for `BusinessName`, `BusinessTimeZone` and `Business`) cover the
+`Slotify.Catalog.Tests` (45 tests for `BusinessName`, `BusinessTimeZone` and `Business`) cover the
 same inputs and more.
 
 - Windows: Windows 11 (10.0.26300), .NET 10 (the script was pinned to net10.0; an earlier run on the .NET 11.0.1 runtime gave the same table). The unit tests also pass on .NET 10 on Windows.
 - Linux: `mcr.microsoft.com/dotnet/sdk:10.0` in Docker (Ubuntu 24.04, .NET 10.0.16, `tzdata` and ICU 74
-  present). The same unit tests also passed there (42 of 42).
+  present). The unit tests also passed there (42 of 42); that run was before the 3 invalid UTF-16 tests were added, which do not involve time zones.
 
 | Input | Windows | Linux | `zone.Id` returned by the lookup |
 |-------|---------|-------|----------------------------------|
