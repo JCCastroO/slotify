@@ -38,6 +38,22 @@ public class LayerTests
         Assert.True(result.IsSuccessful, Describe(module, "Application", result));
     }
 
+    [Theory]
+    [MemberData(nameof(ModuleNames))]
+    public void Domain_and_contracts_do_not_depend_on_mediatr(string module)
+    {
+        foreach (var layer in new[] { "Domain", "Contracts" })
+        {
+            var types = Types.InAssembly(Modules.LoadAssembly(module, layer));
+
+            Assert.NotEmpty(types.GetTypes());
+
+            var result = types.ShouldNot().HaveDependencyOn("MediatR").GetResult();
+
+            Assert.True(result.IsSuccessful, Describe(module, layer, result));
+        }
+    }
+
     private static string Describe(string module, string layer, TestResult result) =>
         $"{Modules.ProjectName(module, layer)} breaks a layer rule: {string.Join(", ", result.FailingTypeNames ?? [])}";
 }

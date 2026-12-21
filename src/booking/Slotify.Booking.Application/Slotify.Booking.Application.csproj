@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="Divino.OperationResult" />
+    <PackageReference Include="MediatR" />
   </ItemGroup>
 
 </Project>

@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\booking\Slotify.Booking.Infrastructure\Slotify.Booking.Infrastructure.csproj" />
     <ProjectReference Include="..\Slotify.ServiceDefaults\Slotify.ServiceDefaults.csproj" />
   </ItemGroup>
 
