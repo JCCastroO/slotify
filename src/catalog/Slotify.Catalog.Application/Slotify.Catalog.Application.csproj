@@ -2,10 +2,16 @@
 
   <ItemGroup>
     <PackageReference Include="Divino.OperationResult" />
+    <PackageReference Include="MediatR" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Slotify.Catalog.Domain\Slotify.Catalog.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Slotify.Catalog.Tests" />
   </ItemGroup>
 
 </Project>

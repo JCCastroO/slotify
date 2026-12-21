@@ -60,7 +60,8 @@ public static class Extensions
                     .AddRuntimeInstrumentation()
                     .AddMeter("Microsoft.EntityFrameworkCore")
                     .AddMeter("Slotify.Api")
-                    .AddMeter("Slotify.Identity");
+                    .AddMeter("Slotify.Identity")
+                    .AddMeter("Slotify.Catalog");
             })
             .WithTracing(tracing =>
             {
