@@ -14,9 +14,10 @@
 ## Context
 
 Convention: "Result<T> inside, ProblemDetails at the API edge". Routes use the `/v1/`
-prefix and kebab-case. The error model of `Divino.OperationResult` is not verified. ADR
-0001 says how each failure gets a category and a stable code: from the package if it
-offers them, otherwise from the code convention `<module>.<category>.<name>`.
+prefix and kebab-case. The errors of `Divino.OperationResult` are plain exceptions with no
+category or code. ADR 0001 says how each failure gets a category and a stable code:
+a per-module exception with a code following `<module>.<category>.<name>`. How the
+mapper reads that code across modules is an open point for #10 (ADR 0001, point 4).
 
 ## Decision (proposed)
 
@@ -39,7 +40,7 @@ offers them, otherwise from the code convention `<module>.<category>.<name>`.
    `traceId` (current Activity trace id).
 3. **Where**: a mapper in `Slotify.Api` (for example `result.ToHttpResult()` for minimal
    APIs), built on `AddProblemDetails()` / `TypedResults.Problem`. It works only with
-   the types `Divino.OperationResult` exposes plus the category rule from ADR 0001.
+   the types `Divino.OperationResult` exposes plus the code convention from ADR 0001.
    Modules never reference ASP.NET Core types for errors.
 4. **Unhandled exceptions**: one `IExceptionHandler` in `Slotify.Api` returns a 500
    ProblemDetails with no exception message and no stack trace, in every environment.
