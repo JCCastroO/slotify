@@ -34,8 +34,15 @@
 
 - Language: .NET 10
 - Frameworks: ASP.NET Core, EF Core
-- Data / messaging: PostgreSQL, Redis, RabbitMQ
-- Test framework: xUnit, Testcontainers, k6
+- Data / messaging:
+  - PostgreSQL: Database, Source of truth
+  - Redis: Cache aside
+  - RabbitMQ: Message broker
+- Test framework:
+  - xUnit: Unit tests, Integrated tests
+  - Testcontainers: Integrated tests
+  - NetArchTest: Architecture tests
+  - k6: Mass load tests
 - Build: `dotnet build`
 - Test: `dotnet test`
 - Lint/format: none
@@ -53,12 +60,17 @@
   - Notifications: email reminders.
   - Identity: users and roles (client, professional, owner).
 - Dependency rule:
-  Rules that make it a real modular monolith
+  Rules that make it a real modular monolith:
   - Each module has its own project folders, such as Booking.Domain, Booking.Application, Booking.Infrastructure, plus a small Booking.Contracts project that is the only thing other modules may reference.
   - Each module owns its own database schema in PostgreSQL (booking, payments and so on). No module reads another module's tables.
   - Modules talk in two ways: synchronous calls through the contracts, and integration events (like PaymentConfirmed) through an in-process bus with the Outbox pattern.
   - Architecture tests (NetArchTest or ArchUnitNET) fail the build if one module references another module's internals. Interviewers love this because it proves the boundaries are enforced, not just drawn.
-- Patterns to use: Mediator, Repository per aggregate, Result<T>, DDD aggregates, Outbox, Design Patterns, SOLID, Clean Code, TDD
+    Clean Architecture:
+  - Slotify.<module>.Application -> Slotify.<module>.Domain
+  - Slotify.<module>.Application -> Slotify.<module>.Contracts
+  - Slotify.<module>.Infrastructure -> Slotify.<module>.Domain
+  - Slotify.<module>.Infrastructure -> Slotify.<module>.Application
+- Patterns to use: Mediator, Repository per aggregate, Result<T>, DDD aggregates, Outbox, Design Patterns, SOLID, Clean Code, Clean Architecture, TDD
 - Patterns to avoid: Generic repository, God classes
 - ADR folder: docs/adr
 
@@ -81,11 +93,11 @@
 
 ### architect
 
-- none
+- Follow Clean Architecture
 
 ### developer
 
-- none
+- Avoid excessive comments in the code
 
 ### qa-reviewer
 
