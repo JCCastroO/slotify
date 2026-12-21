@@ -66,12 +66,14 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRequestBodyLimit();
 
 app.MapBookingPing();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
 app.MapIdentityOwnRole();
+app.MapCatalogRegisterBusiness();
 
 app.Run();
 

@@ -12,6 +12,8 @@ internal static class ApiFactory
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
+            builder.UseSetting("RateLimiting:Register:PermitLimit", "10000");
+            builder.UseSetting("RateLimiting:SignIn:PermitLimit", "10000");
             if (connectionString is not null)
             {
                 builder.UseSetting("ConnectionStrings:slotify", connectionString);
