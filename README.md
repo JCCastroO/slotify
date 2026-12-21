@@ -5,7 +5,7 @@ A booking API for local businesses where no two customers can ever book the same
 ## Prerequisites
 
 - .NET SDK 10 (see `global.json`)
-- A container runtime: Docker Desktop or Podman. It must be running before you start the AppHost.
+- A container runtime: Docker Desktop or Podman. It must be running before you start the AppHost or run `dotnet test` (see Build and test).
 - The Aspire CLI (`aspire`)
 
 Install the Aspire CLI:
@@ -52,4 +52,6 @@ dotnet build
 dotnet test
 ```
 
-Tests do not need a container runtime.
+The integration tests in `tests/Slotify.Booking.Tests` use Testcontainers to start a throwaway PostgreSQL container (`postgres:17`), so a container runtime must be running when you run `dotnet test`. They do not need the AppHost or `aspire run`, and they do not touch the `slotify-postgres-data` volume. The container is removed when the tests finish. Without a running container runtime, those tests fail at startup.
+
+Testcontainers detects Docker automatically. Podman is not verified for the tests.
