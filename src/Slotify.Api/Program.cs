@@ -38,6 +38,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 app.MapDefaultEndpoints();
 
@@ -50,6 +51,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.MapBookingPing();
+app.MapIdentityRegister();
 
 app.Run();
 

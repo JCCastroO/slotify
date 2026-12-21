@@ -89,7 +89,7 @@ decision.
 
 - `IPasswordHasher` port in Application. The Infrastructure implementation wraps
   `PasswordHasher<TUser>`, format V3, with `IterationCount` 210,000 (above the framework
-  default; confirm against current OWASP guidance).
+  default; see the verification notes at the end: slightly below current OWASP).
 - `SuccessRehashNeeded` counts as success. Rehashing on sign-in is a later task.
 - The 128-character maximum is checked before hashing.
 - Commands that carry a password must not print it: a record's generated `ToString()` would,
@@ -207,3 +207,16 @@ decision.
   match section 3 or say how Identity changes.
 - Architecture tests must enforce: JWT and IdentityModel packages only in
   `Identity.Infrastructure`. Module boundaries and the EF Core rule are already enforced.
+
+## Verification notes (task #34, 2026-12-21)
+
+- Hash format checked by decoding a hash made by `PasswordHasher<TUser>` on net10.0 (test
+  `PasswordHasherTests`): marker byte `0x01`, PRF `2` (HMAC-SHA512), iteration count 210,000, salt
+  16 bytes (128 bits), subkey 32 bytes (256 bits), 61 bytes in total. This confirms the V3 algorithm
+  stated in section 4.
+- OWASP check (live Password Storage Cheat Sheet, read 2026-12-21): the current figure is 220,000
+  iterations for PBKDF2-HMAC-SHA512 (600,000 for PBKDF2-HMAC-SHA256); 210,000 is not mentioned. So
+  210,000 is slightly below the current figure. It is kept because task #34 fixes it. Whether to
+  raise it is an open decision for the human.
+- `VerifyHashedPassword` returns `Success` (not `SuccessRehashNeeded`) for 210,000, because the
+  framework only asks for a rehash when the stored count is lower than the configured one.
