@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\booking\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
     <ProjectReference Include="..\..\src\Slotify.Api\Slotify.Api.csproj" />
   </ItemGroup>
 
