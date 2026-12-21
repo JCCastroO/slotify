@@ -35,7 +35,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             "business" => Problem(StatusCodes.Status422UnprocessableEntity, "The request violates a business rule.", "15.5.21", error!.Message, code, http),
             "not_found" => Problem(StatusCodes.Status404NotFound, "The resource was not found.", "15.5.5", error!.Message, code, http),
             "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http),
-            _ => Unexpected(code, http),
+            _ => LoggedUnexpected(error!, code, http),
         };
     }
 
@@ -62,7 +62,16 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
 
     private IResult Validation(Exception error, string code, HttpContext http)
     {
-        var fieldErrors = error.Data[FieldErrorsDataKey] is Dictionary<string, string[]> source
+        var raw = error.Data[FieldErrorsDataKey];
+        if (raw is not null and not Dictionary<string, string[]>)
+        {
+            logger.LogWarning(
+                "Validation failure {ErrorCode} carries field errors of unexpected type {FieldErrorsType}; returning none",
+                code,
+                raw.GetType().Name);
+        }
+
+        var fieldErrors = raw is Dictionary<string, string[]> source
             ? new Dictionary<string, string[]>(source)
             : new Dictionary<string, string[]>();
 
@@ -75,6 +84,12 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             title: "One or more validation errors occurred.",
             type: RfcBase + "15.5.1",
             extensions: Extensions(code, http));
+    }
+
+    private IResult LoggedUnexpected(Exception error, string code, HttpContext http)
+    {
+        logger.LogError(error, "Unexpected failure {ErrorCode}; mapped to 500", code);
+        return Unexpected(code, http);
     }
 
     private IResult Unexpected(string code, HttpContext http) =>

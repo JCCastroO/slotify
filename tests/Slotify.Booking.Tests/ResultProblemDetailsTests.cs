@@ -12,6 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OperationResult;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
 using Slotify.Booking.Domain;
 
 namespace Slotify.Booking.Tests;
@@ -92,7 +94,7 @@ public class ResultProblemDetailsTests
         Assert.Equal("api.unexpected.unknown", body.GetProperty("code").GetString());
         Assert.Equal("An unexpected error occurred.", body.GetProperty("title").GetString());
         Assert.DoesNotContain("secret", text);
-        Assert.Contains(logs.Entries, entry => entry is (LogLevel.Warning, _));
+        Assert.Contains(logs.Entries, entry => entry.Level == LogLevel.Warning);
     }
 
     public static TheoryData<Exception> UnknownFailures() =>
@@ -136,6 +138,62 @@ public class ResultProblemDetailsTests
         lock (measurements)
         {
             Assert.Equal([(1L, 500, "api.unexpected.unknown")], measurements);
+        }
+    }
+
+    [Fact]
+    public async Task Well_formed_unexpected_failure_is_logged_as_an_error_with_the_exception_but_hidden_from_the_body()
+    {
+        var logs = new CapturingLoggerProvider();
+        var error = WithCode("secret", "booking.unexpected.ping_failed");
+        await using var factory = FactoryReturning(error, logs);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("secret", text);
+        Assert.Contains("booking.unexpected.ping_failed", text);
+        var entry = Assert.Single(logs.Entries, e => e.Level == LogLevel.Error);
+        Assert.Same(error, entry.Error);
+        Assert.Contains("booking.unexpected.ping_failed", entry.Message);
+    }
+
+    [Fact]
+    public async Task Field_errors_of_the_wrong_type_are_logged_as_a_warning_and_returned_empty()
+    {
+        var logs = new CapturingLoggerProvider();
+        var error = WithCode("invalid", "booking.validation.ping_invalid");
+        error.Data["slotify.error.field_errors"] = "not a dictionary";
+        await using var factory = FactoryReturning(error, logs);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(body.GetProperty("errors").EnumerateObject());
+        Assert.Contains(logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("booking.validation.ping_invalid"));
+    }
+
+    [Fact]
+    public async Task Failed_results_counter_is_exported_through_the_apps_opentelemetry_meter_provider()
+    {
+        var exported = new List<(string Name, int Status, string Code)>();
+        var exporter = new CapturingMetricExporter(exported);
+        await using var factory = ApiFactory.Create(Environments.Production)
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.ConfigureOpenTelemetryMeterProvider((_, metrics) =>
+                    metrics.AddReader(new BaseExportingMetricReader(exporter)))));
+        using var client = factory.CreateClient();
+
+        await client.GetAsync("/v1/booking/ping?fail=conflict");
+        Assert.True(factory.Services.GetRequiredService<MeterProvider>().ForceFlush(10_000));
+
+        lock (exported)
+        {
+            Assert.Contains(("slotify.api.failed_results", 409, "booking.conflict.slot_unavailable"), exported);
         }
     }
 
@@ -240,7 +298,7 @@ public class ResultProblemDetailsTests
 
     private sealed class CapturingLoggerProvider : ILoggerProvider
     {
-        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+        public List<(LogLevel Level, string Message, Exception? Error)> Entries { get; } = [];
 
         public ILogger CreateLogger(string categoryName) => new Logger(this);
 
@@ -258,9 +316,36 @@ public class ResultProblemDetailsTests
             {
                 lock (owner.Entries)
                 {
-                    owner.Entries.Add((logLevel, formatter(state, exception)));
+                    owner.Entries.Add((logLevel, formatter(state, exception), exception));
                 }
             }
         }
+    }
+}
+
+file sealed class CapturingMetricExporter(List<(string, int, string)> exported) : BaseExporter<Metric>
+{
+    public override ExportResult Export(in Batch<Metric> batch)
+    {
+        foreach (var metric in batch)
+        {
+            foreach (ref readonly var point in metric.GetMetricPoints())
+            {
+                var status = 0;
+                var code = "";
+                foreach (var tag in point.Tags)
+                {
+                    if (tag.Key == "status_code") status = Convert.ToInt32(tag.Value);
+                    if (tag.Key == "error_code") code = (string)tag.Value!;
+                }
+
+                lock (exported)
+                {
+                    exported.Add((metric.Name, status, code));
+                }
+            }
+        }
+
+        return ExportResult.Success;
     }
 }
