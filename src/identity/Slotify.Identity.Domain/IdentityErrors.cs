@@ -1,0 +1,25 @@
+namespace Slotify.Identity.Domain;
+
+public static class IdentityErrors
+{
+    public static IdentityException EmailInvalid { get; } = new(
+        "identity.validation.email_invalid",
+        "The email address is not valid.",
+        new Dictionary<string, string[]> { ["email"] = ["The email address is not valid."] });
+
+    public static IdentityException EmailTooLong { get; } = new(
+        "identity.validation.email_too_long",
+        $"The email address must have at most {Email.MaxLength} characters.",
+        new Dictionary<string, string[]> { ["email"] = [$"The email address must have at most {Email.MaxLength} characters."] });
+
+    public static IdentityException RoleInvalid { get; } = new(
+        "identity.validation.role_invalid",
+        "The role is not valid.",
+        new Dictionary<string, string[]> { ["role"] = ["The role is not valid."] });
+
+    public static IdentityException EmailTaken { get; } =
+        new("identity.conflict.email_taken", "The email address is already registered.");
+
+    public static IdentityException RoleAlreadyHeld { get; } =
+        new("identity.conflict.role_already_held", "The user already holds this role.");
+}

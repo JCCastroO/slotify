@@ -1,3 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <PackageReference Include="Divino.OperationResult" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Slotify.Identity.Domain\Slotify.Identity.Domain.csproj" />
+    <ProjectReference Include="..\Slotify.Identity.Contracts\Slotify.Identity.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Slotify.Identity.Application;
+using Slotify.Identity.Domain;
 using Slotify.Identity.Infrastructure.Persistence;
 
 namespace Slotify.Identity.Infrastructure;
@@ -15,6 +17,8 @@ public static class IdentityModule
         builder.Services.AddDbContext<IdentityDbContext>((services, options) =>
             options.UseIdentityNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<IdentityDbContext>();
+        builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<IIdentityUnitOfWork>(services => services.GetRequiredService<IdentityDbContext>());
 
         return builder;
     }
