@@ -39,6 +39,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             "business" => Problem(StatusCodes.Status422UnprocessableEntity, "The request violates a business rule.", "15.5.21", error!.Message, code, http),
             "not_found" => Problem(StatusCodes.Status404NotFound, "The resource was not found.", "15.5.5", error!.Message, code, http),
             "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http),
+            "unauthorized" => Unauthorized(error!, code, http),
             _ => LoggedUnexpected(error!, code, http),
         };
     }
@@ -90,6 +91,9 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             extensions: Extensions(code, http));
     }
 
+    private IResult Unauthorized(Exception error, string code, HttpContext http) =>
+        new BearerChallengeResult(Problem(StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", error.Message, code, http));
+
     private IResult LoggedUnexpected(Exception error, string code, HttpContext http)
     {
         logger.LogError(error, "Unexpected failure {ErrorCode}; mapped to 500", code);
@@ -120,6 +124,15 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
         ["traceId"] = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier,
     };
 
-    [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
+    [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unauthorized|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
     private static partial Regex CodeRegex();
+}
+
+internal sealed class BearerChallengeResult(IResult inner) : IResult
+{
+    public Task ExecuteAsync(HttpContext httpContext)
+    {
+        httpContext.Response.Headers.WWWAuthenticate = "Bearer";
+        return inner.ExecuteAsync(httpContext);
+    }
 }

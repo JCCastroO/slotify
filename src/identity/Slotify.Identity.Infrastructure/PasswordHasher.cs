@@ -16,5 +16,21 @@ internal sealed class PasswordHasher : Application.IPasswordHasher
         IterationCount = IterationCount,
     }));
 
+    public PasswordHasher() => DummyHash = Hash(Guid.NewGuid().ToString("N"));
+
+    public string DummyHash { get; }
+
     public string Hash(string password) => hasher.HashPassword(Subject, password);
+
+    public bool Verify(string passwordHash, string password)
+    {
+        try
+        {
+            return hasher.VerifyHashedPassword(Subject, passwordHash, password) != PasswordVerificationResult.Failed;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
 }
