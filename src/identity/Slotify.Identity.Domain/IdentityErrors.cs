@@ -17,6 +17,11 @@ public static class IdentityErrors
         "The role is not valid.",
         new Dictionary<string, string[]> { ["role"] = ["The role is not valid."] });
 
+    public static IdentityException UnknownRole { get; } = new(
+        "identity.validation.unknown_role",
+        "The role is not known. Use owner or professional.",
+        new Dictionary<string, string[]> { ["role"] = ["The role is not known. Use owner or professional."] });
+
     public static IdentityException EmailTaken { get; } =
         new("identity.conflict.email_taken", "The email address is already registered.");
 

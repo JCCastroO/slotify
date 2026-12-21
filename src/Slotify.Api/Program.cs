@@ -63,6 +63,7 @@ app.MapBookingPing();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
+app.MapIdentityOwnRole();
 
 app.Run();
 
