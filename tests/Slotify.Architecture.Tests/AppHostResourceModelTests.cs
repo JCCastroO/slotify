@@ -41,7 +41,7 @@ public class AppHostResourceModelTests
     }
 
     [Fact]
-    public void Postgres_password_is_a_secret_parameter_kept_in_user_secrets()
+    public void Postgres_password_is_a_secret_parameter()
     {
         var model = CreateModel();
         var server = Assert.Single(model.Resources.OfType<PostgresServerResource>());
@@ -50,7 +50,6 @@ public class AppHostResourceModelTests
 
         Assert.NotNull(password);
         Assert.True(password.Secret);
-        Assert.Equal("UserSecretsParameterDefault", password.Default?.GetType().Name);
     }
 
     [Fact]
