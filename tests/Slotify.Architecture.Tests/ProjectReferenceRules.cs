@@ -7,30 +7,29 @@ internal static partial class ProjectReferenceRules
     public static string ProjectNameOf(string referencePath) =>
         Path.GetFileNameWithoutExtension(referencePath.Replace('\\', '/').TrimEnd('/'));
 
+    public static (string Module, string Layer)? ParseModuleProject(string projectName)
+    {
+        var match = ModuleProjectRegex().Match(projectName);
+        return match.Success ? (match.Groups["module"].Value, match.Groups["layer"].Value) : null;
+    }
+
     public static IReadOnlyList<string> Violations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> referencesByProject)
     {
         var violations = new List<string>();
 
         foreach (var (project, references) in referencesByProject)
         {
-            var source = ModuleProject.Match(project);
-            if (!source.Success)
+            if (ParseModuleProject(project) is not var (sourceModule, sourceLayer))
             {
                 continue;
             }
 
             foreach (var reference in references.Select(ProjectNameOf))
             {
-                var target = ModuleProject.Match(reference);
-                if (!target.Success)
+                if (ParseModuleProject(reference) is not var (targetModule, targetLayer))
                 {
                     continue;
                 }
-
-                var sourceModule = source.Groups["module"].Value;
-                var sourceLayer = source.Groups["layer"].Value;
-                var targetModule = target.Groups["module"].Value;
-                var targetLayer = target.Groups["layer"].Value;
 
                 if (sourceModule != targetModule && targetLayer != "Contracts")
                 {
@@ -54,6 +53,4 @@ internal static partial class ProjectReferenceRules
 
     [GeneratedRegex(@"^Slotify\.(?<module>[^.]+)\.(?<layer>Domain|Application|Infrastructure|Contracts)$")]
     private static partial Regex ModuleProjectRegex();
-
-    private static readonly Regex ModuleProject = ModuleProjectRegex();
 }

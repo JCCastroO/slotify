@@ -1,5 +1,4 @@
 ﻿using NetArchTest.Rules;
-using System.Text.RegularExpressions;
 
 namespace Slotify.Architecture.Tests;
 
@@ -11,16 +10,14 @@ public class ModuleBoundaryTests
     [MemberData(nameof(ModulePairs))]
     public void Module_depends_on_another_module_only_through_its_contracts(string from, string to)
     {
-        var subjects = Types.InAssemblies(Modules.AssembliesOf(from))
-            .That().ResideInNamespaceMatching(Modules.NamespaceRegex(from));
+        var subjects = Types.InAssemblies(Modules.AssembliesOf(from));
 
         Assert.NotEmpty(subjects.GetTypes());
 
         var forbidden = Modules.AssembliesOf(to)
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => Regex.IsMatch(type.Namespace ?? string.Empty, Modules.NamespaceRegex(to))
-                && !Modules.IsContractsNamespace(to, type.Namespace))
-            .Select(type => type.Namespace == Modules.RootNamespace(to) ? type.FullName! : type.Namespace!)
+            .Where(type => !Modules.IsCompilerGenerated(type) && !Modules.IsContractsNamespace(to, type.Namespace))
+            .Select(type => type.Namespace is { Length: > 0 } ns && ns != Modules.RootNamespace(to) ? ns : type.FullName!)
             .Distinct()
             .ToArray();
 

@@ -2,26 +2,50 @@
 
 public class AssemblyGuardTests
 {
-    public static TheoryData<string> ModuleNames() => Modules.ModuleNames();
-
-    [Theory]
-    [MemberData(nameof(ModuleNames))]
-    public void Every_module_assembly_contains_its_marker_type(string module)
-    {
-        foreach (var layer in Modules.Layers)
-        {
-            var marker = Modules.LoadAssembly(module, layer)
-                .GetType($"{Modules.ProjectName(module, layer)}.AssemblyReference");
-
-            Assert.NotNull(marker);
-        }
-    }
+    public static TheoryData<string, string> ModuleLayers() => Modules.ModuleLayers();
 
     [Fact]
-    public void Csproj_discovery_finds_all_module_projects()
+    public void Discovered_modules_have_all_four_layers_and_include_the_known_modules()
     {
-        var projects = SolutionFiles.ModuleProjectReferences();
+        var discovered = SolutionFiles.ModuleProjectReferences().Keys.ToHashSet();
+        var expected = Modules.Names
+            .SelectMany(module => Modules.Layers.Select(layer => Modules.ProjectName(module, layer)))
+            .ToHashSet();
+        var missing = expected.Except(discovered).Order().ToArray();
 
-        Assert.Equal(Modules.Names.Length * Modules.Layers.Length, projects.Count);
+        Assert.True(
+            missing.Length == 0,
+            "Every module needs Domain, Application, Infrastructure and Contracts projects under src. Missing: "
+            + string.Join(", ", missing));
+
+        string[] baseline = ["Booking", "Catalog", "Identity", "Notifications", "Payments"];
+        Assert.Empty(baseline.Except(Modules.Names));
+    }
+
+    [Theory]
+    [MemberData(nameof(ModuleLayers))]
+    public void Module_assembly_has_its_marker_type(string module, string layer)
+    {
+        var marker = Modules.LoadAssembly(module, layer)
+            .GetType($"{Modules.ProjectName(module, layer)}.AssemblyReference");
+
+        Assert.NotNull(marker);
+    }
+
+    [Theory]
+    [MemberData(nameof(ModuleLayers))]
+    public void Hand_written_types_live_in_the_namespace_of_their_project(string module, string layer)
+    {
+        var root = Modules.ProjectName(module, layer);
+
+        var strays = Modules.LoadAssembly(module, layer).GetTypes()
+            .Where(type => !Modules.IsCompilerGenerated(type) && !Modules.IsInNamespace(root, type.Namespace))
+            .Select(type => type.FullName)
+            .Order()
+            .ToArray();
+
+        Assert.True(
+            strays.Length == 0,
+            $"Types in {root} must live in namespace {root} or below. Found: {string.Join(", ", strays)}");
     }
 }

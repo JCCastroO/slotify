@@ -6,21 +6,15 @@ internal static class SolutionFiles
 {
     public static string Root { get; } = FindRoot();
 
-    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> ModuleProjectReferences()
-    {
-        var expected = Modules.Names
-            .SelectMany(module => Modules.Layers.Select(layer => Modules.ProjectName(module, layer)))
-            .ToHashSet();
-
-        return Directory.EnumerateFiles(Path.Combine(Root, "src"), "Slotify.*.csproj", SearchOption.AllDirectories)
-            .Where(path => expected.Contains(Path.GetFileNameWithoutExtension(path)))
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> ModuleProjectReferences() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "Slotify.*.csproj", SearchOption.AllDirectories)
+            .Where(path => ProjectReferenceRules.ParseModuleProject(Path.GetFileNameWithoutExtension(path)) is not null)
             .ToDictionary(
                 path => Path.GetFileNameWithoutExtension(path),
                 path => (IReadOnlyCollection<string>)[.. XDocument.Load(path)
                     .Descendants("ProjectReference")
                     .Select(element => (string?)element.Attribute("Include"))
                     .OfType<string>()]);
-    }
 
     private static string FindRoot()
     {
