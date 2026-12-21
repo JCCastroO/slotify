@@ -19,7 +19,7 @@ public class RateLimitingTests(PostgresFixture postgres)
 
     private const string SignInRoute = "/v1/identity/sign-in";
 
-    private const string ClientHeader = "X-Test-Client";
+    internal const string ClientHeader = "X-Test-Client";
 
     private const string Password = "Tr0ub4dor&3-horse";
 
@@ -317,7 +317,7 @@ public class RateLimitingTests(PostgresFixture postgres)
         return string.Join('\n', messages);
     }
 
-    private sealed class ClientFilter : IStartupFilter
+    internal sealed class ClientFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {

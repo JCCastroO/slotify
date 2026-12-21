@@ -92,6 +92,24 @@ With environment variables: `RateLimiting__Register__PermitLimit=10`, `RateLimit
 
 **The limits are held in memory, so the Api must run as one instance** (with N instances the real limits are up to N times higher), and **a restart clears them**. People who share an address share a limit, which is why the defaults are generous. See [ADR 0007](docs/adr/0007-sign-in-abuse-protection.md).
 
+### Block after repeated failed sign-ins
+
+The request limit above does not stop many guesses against one email, so `POST /v1/identity/sign-in` also blocks an email, temporarily, after repeated failures. The block applies to the email and the client address together, so someone on another address cannot lock a real user out. After `MaxFailedAttempts` failed attempts for the same email and client within the window, further attempts are refused until the window ends, even with the correct password. Refused attempts do not extend the window, and a successful sign-in clears the count. Letter case and surrounding spaces in the email do not give extra attempts.
+
+The refusal is `429` with a ProblemDetails body (`code` `identity.rate_limited.sign_in_blocked`) and a `Retry-After` header with the time left, in whole seconds (at least 1). It is the same for existing, unknown and malformed emails, and it is given before any user lookup or password check. This is a second cause of `429` on this route: the request limit answers with `code` `rate_limited`. Blocked attempts count in `slotify.identity.sign_ins` with the outcome `blocked`; no metric or log holds an email, address, password or token.
+
+Section `Identity:SignInBlock`:
+
+| Setting | Default | Allowed |
+|---------|---------|---------|
+| `MaxFailedAttempts` | `5` | 3 to 100 |
+| `Window` | `00:15:00` | 1 minute to 24 hours |
+| `MaxTrackedKeys` | `100000` | 1,000 to 1,000,000 |
+
+With environment variables: `Identity__SignInBlock__MaxFailedAttempts=5`. An invalid value stops the Api at startup with a message naming the setting.
+
+The attempt is counted before the password is checked, so parallel requests cannot get extra attempts, and an attempt that ends in a technical error also counts. Expired keys are removed. When `MaxTrackedKeys` is reached, new keys are allowed without being tracked and a warning is logged at most once a minute (refusing instead would let an attacker stop everyone from signing in); the request limit still applies. Like the request limits, the counters are held in memory: **run one instance**, and a restart clears them. Guessing one email from many addresses is not stopped by this block. See [ADR 0007](docs/adr/0007-sign-in-abuse-protection.md).
+
 ## Build and test
 
 ```bash

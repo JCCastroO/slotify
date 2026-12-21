@@ -11,7 +11,7 @@ public sealed record SignedIn(AccessToken Token)
     public override string ToString() => nameof(SignedIn);
 }
 
-public sealed record SignIn(string? Email, string? Password) : IRequest<Result<SignedIn>>
+public sealed record SignIn(string? Email, string? Password, string ClientKey) : IRequest<Result<SignedIn>>
 {
     public override string ToString() => nameof(SignIn);
 }
@@ -20,6 +20,7 @@ internal sealed class SignInHandler(
     IUserRepository users,
     IPasswordHasher passwordHasher,
     IAccessTokenIssuer tokenIssuer,
+    ISignInAttemptLimiter attempts,
     IdentityMetrics metrics,
     ILogger<SignInHandler> logger) : IRequestHandler<SignIn, Result<SignedIn>>
 {
@@ -55,7 +56,16 @@ internal sealed class SignInHandler(
         }
 
         var email = Domain.Email.Create(request.Email);
-        var user = email.TryGetValue(out var validEmail)
+        var emailKey = email.TryGetValue(out var validEmail) ? validEmail.Value : request.Email!.Trim().ToLowerInvariant();
+
+        var attempt = await attempts.StartAsync(emailKey, request.ClientKey, cancellationToken);
+        if (!attempt.Allowed)
+        {
+            logger.LogInformation("Sign-in blocked after repeated failed attempts");
+            return Result.Error<SignedIn>(IdentityErrors.SignInBlocked(attempt.RetryAfter));
+        }
+
+        var user = validEmail is not null
             ? await users.GetByEmailAsync(validEmail, cancellationToken)
             : null;
 
@@ -66,6 +76,7 @@ internal sealed class SignInHandler(
             return Result.Error<SignedIn>(IdentityErrors.InvalidCredentials);
         }
 
+        await attempts.ClearAsync(emailKey, request.ClientKey, cancellationToken);
         var token = tokenIssuer.Issue(user.Id, user.Roles);
         logger.LogInformation("User {UserId} signed in", user.Id);
         return Result.Success(new SignedIn(token));
@@ -74,5 +85,6 @@ internal sealed class SignInHandler(
     private static SignInOutcome OutcomeOf(Result<SignedIn> result) =>
         result.IsSuccess ? SignInOutcome.Success
         : ReferenceEquals(result.Exception, IdentityErrors.InvalidCredentials) ? SignInOutcome.InvalidCredentials
+        : result.Exception is IdentityException { Code: IdentityErrors.SignInBlockedCode } ? SignInOutcome.Blocked
         : SignInOutcome.Invalid;
 }

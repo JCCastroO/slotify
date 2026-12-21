@@ -93,6 +93,81 @@ public class ResultProblemDetailsTests
         }
     }
 
+    [Theory]
+    [InlineData(90.0, "90")]
+    [InlineData(0.2, "1")]
+    [InlineData(0.0, "1")]
+    [InlineData(-5.0, "1")]
+    [InlineData(1.2, "2")]
+    [InlineData(899.5, "900")]
+    public async Task Rate_limited_category_maps_to_429_with_the_waiting_time_in_whole_seconds_rounded_up(double seconds, string expected)
+    {
+        var error = WithCode("Too many failed attempts.", "identity.rate_limited.sign_in_blocked");
+        error.Data["slotify.error.retry_after"] = TimeSpan.FromSeconds(seconds);
+        var logs = new CapturingLoggerProvider();
+        await using var factory = FactoryReturning(error, logs);
+        using var client = factory.CreateClient();
+        var measurements = Listen(factory);
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(expected, Assert.Single(response.Headers.GetValues("Retry-After")));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(429, body.GetProperty("status").GetInt32());
+        Assert.Equal("Too many requests.", body.GetProperty("title").GetString());
+        Assert.Equal("https://tools.ietf.org/html/rfc6585#section-4", body.GetProperty("type").GetString());
+        Assert.Equal("Too many failed attempts.", body.GetProperty("detail").GetString());
+        Assert.Equal("/v1/booking/ping", body.GetProperty("instance").GetString());
+        Assert.Equal("identity.rate_limited.sign_in_blocked", body.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("traceId").GetString()));
+        Assert.DoesNotContain(logs.Entries, entry => entry.Level >= LogLevel.Warning && entry.Message.Contains("identity."));
+        lock (measurements)
+        {
+            Assert.Equal([(1L, 429, "identity.rate_limited.sign_in_blocked")], measurements);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingOrInvalidWaitingTimes))]
+    public async Task Rate_limited_category_without_a_usable_waiting_time_is_429_without_retry_after(bool hasData, object? value)
+    {
+        var error = WithCode("Too many failed attempts.", "identity.rate_limited.sign_in_blocked");
+        if (hasData)
+        {
+            error.Data["slotify.error.retry_after"] = value;
+        }
+
+        await using var factory = FactoryReturning(error, new CapturingLoggerProvider());
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.False(response.Headers.Contains("Retry-After"));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("identity.rate_limited.sign_in_blocked", body.GetProperty("code").GetString());
+    }
+
+    public static TheoryData<bool, object?> MissingOrInvalidWaitingTimes() => new()
+    {
+        { false, null },
+        { true, "30" },
+        { true, 30 },
+    };
+
+    [Fact]
+    public async Task Rate_limited_category_from_any_module_is_accepted()
+    {
+        await using var factory = FactoryReturning(WithCode("Slow down.", "booking.rate_limited.too_many_holds"), new CapturingLoggerProvider());
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+    }
+
     [Fact]
     public async Task Unexpected_category_never_exposes_the_exception_message()
     {

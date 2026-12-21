@@ -26,6 +26,11 @@ public static class IdentityModule
         builder.Services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<SignInBlockOptions>, SignInBlockOptionsValidator>();
+        builder.Services.AddOptions<SignInBlockOptions>()
+            .BindConfiguration(SignInBlockOptions.SectionName)
+            .ValidateOnStart();
+        builder.Services.AddSingleton<ISignInAttemptLimiter, SignInAttemptLimiter>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentUser, CurrentUser>();
         builder.Services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();

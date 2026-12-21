@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 
+using Slotify.Api.RateLimiting;
+
 namespace Slotify.Api.Errors;
 
 internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<ResultProblemMapper> logger)
@@ -9,6 +11,8 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     public const string CodeDataKey = "slotify.error.code";
 
     public const string FieldErrorsDataKey = "slotify.error.field_errors";
+
+    public const string RetryAfterDataKey = "slotify.error.retry_after";
 
     public const string FallbackErrorCode = "api.unexpected.unknown";
 
@@ -40,6 +44,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             "not_found" => Problem(StatusCodes.Status404NotFound, "The resource was not found.", "15.5.5", error!.Message, code, http),
             "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http),
             "unauthorized" => Unauthorized(error!, code, http),
+            "rate_limited" => RateLimited(error!, code, http),
             _ => LoggedUnexpected(error!, code, http),
         };
     }
@@ -94,6 +99,14 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     private IResult Unauthorized(Exception error, string code, HttpContext http) =>
         new BearerChallengeResult(Problem(StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", error.Message, code, http));
 
+    private IResult RateLimited(Exception error, string code, HttpContext http)
+    {
+        var problem = ProblemOfType(StatusCodes.Status429TooManyRequests, RequestLimits.Title, RequestLimits.ProblemType, error.Message, code, http);
+        return error.Data[RetryAfterDataKey] is TimeSpan retryAfter
+            ? new RetryAfterResult(problem, retryAfter)
+            : problem;
+    }
+
     private IResult LoggedUnexpected(Exception error, string code, HttpContext http)
     {
         logger.LogError(error, "Unexpected failure {ErrorCode}; mapped to 500", code);
@@ -103,7 +116,10 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     private IResult Unexpected(string code, HttpContext http) =>
         Problem(StatusCodes.Status500InternalServerError, UnexpectedTitle, UnexpectedSection, UnexpectedDetail, code, http);
 
-    private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http)
+    private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http) =>
+        ProblemOfType(status, title, RfcBase + section, detail, code, http);
+
+    private IResult ProblemOfType(int status, string title, string type, string detail, string code, HttpContext http)
     {
         metrics.FailedResult(status, code);
 
@@ -111,7 +127,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
         {
             Status = status,
             Title = title,
-            Type = RfcBase + section,
+            Type = type,
             Detail = detail,
             Instance = http.Request.Path,
             Extensions = Extensions(code, http),
@@ -124,7 +140,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
         ["traceId"] = Activity.Current?.TraceId.ToString() ?? http.TraceIdentifier,
     };
 
-    [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unauthorized|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
+    [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unauthorized|rate_limited|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
     private static partial Regex CodeRegex();
 }
 
@@ -133,6 +149,15 @@ internal sealed class BearerChallengeResult(IResult inner) : IResult
     public Task ExecuteAsync(HttpContext httpContext)
     {
         httpContext.Response.Headers.WWWAuthenticate = "Bearer";
+        return inner.ExecuteAsync(httpContext);
+    }
+}
+
+internal sealed class RetryAfterResult(IResult inner, TimeSpan retryAfter) : IResult
+{
+    public Task ExecuteAsync(HttpContext httpContext)
+    {
+        httpContext.Response.Headers.RetryAfter = RequestLimits.RetryAfterSeconds(retryAfter).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return inner.ExecuteAsync(httpContext);
     }
 }
