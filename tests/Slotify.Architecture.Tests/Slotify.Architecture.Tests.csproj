@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Slotify.Api\Slotify.Api.csproj" />
+    <ProjectReference Include="..\..\src\Slotify.AppHost\Slotify.AppHost.csproj" />
     <ProjectReference Include="..\..\src\booking\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
     <ProjectReference Include="..\..\src\booking\Slotify.Booking.Application\Slotify.Booking.Application.csproj" />
     <ProjectReference Include="..\..\src\booking\Slotify.Booking.Infrastructure\Slotify.Booking.Infrastructure.csproj" />

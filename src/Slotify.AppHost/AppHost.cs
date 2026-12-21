@@ -1,7 +1,7 @@
+using Slotify.AppHost;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.AddDotnetProject("api", "../Slotify.Api/Slotify.Api.csproj")
-    .WithExternalHttpEndpoints()
-    .WithHttpHealthCheck("/health");
+builder.AddSlotify();
 
 builder.Build().Run();
