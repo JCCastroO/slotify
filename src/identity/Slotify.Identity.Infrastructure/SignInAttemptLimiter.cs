@@ -11,8 +11,6 @@ internal sealed class SignInAttemptLimiter(
     TimeProvider time,
     ILogger<SignInAttemptLimiter> logger) : ISignInAttemptLimiter
 {
-    private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
-
     private static readonly TimeSpan FullWarningInterval = TimeSpan.FromMinutes(1);
 
     private readonly SignInBlockOptions settings = options.Value;
@@ -21,7 +19,7 @@ internal sealed class SignInAttemptLimiter(
 
     private readonly Dictionary<string, Entry> entries = [];
 
-    private DateTimeOffset nextSweep = DateTimeOffset.MinValue;
+    private readonly Queue<(string Key, DateTimeOffset WindowEnd)> expiryOrder = [];
 
     private DateTimeOffset lastFullWarning = DateTimeOffset.MinValue;
 
@@ -36,6 +34,19 @@ internal sealed class SignInAttemptLimiter(
         }
     }
 
+    public long ExpiryChecks { get; private set; }
+
+    public int QueuedExpiries
+    {
+        get
+        {
+            lock (gate)
+            {
+                return expiryOrder.Count;
+            }
+        }
+    }
+
     public ValueTask<SignInAttempt> StartAsync(string email, string clientKey, CancellationToken cancellationToken)
     {
         var key = KeyOf(email, clientKey);
@@ -45,7 +56,7 @@ internal sealed class SignInAttemptLimiter(
 
         lock (gate)
         {
-            Sweep(now, force: false);
+            RemoveExpired(now);
 
             if (entries.TryGetValue(key, out var entry) && entry.WindowEnd <= now)
             {
@@ -65,7 +76,7 @@ internal sealed class SignInAttemptLimiter(
                     attempt = SignInAttempt.Permitted;
                 }
             }
-            else if (IsFull(now))
+            else if (entries.Count >= settings.MaxTrackedKeys)
             {
                 full = now - lastFullWarning >= FullWarningInterval;
                 if (full)
@@ -77,7 +88,7 @@ internal sealed class SignInAttemptLimiter(
             }
             else
             {
-                entries[key] = new Entry(1, now + settings.Window);
+                Track(key, now + settings.Window);
                 attempt = SignInAttempt.Permitted;
             }
         }
@@ -103,29 +114,37 @@ internal sealed class SignInAttemptLimiter(
         return ValueTask.CompletedTask;
     }
 
-    private bool IsFull(DateTimeOffset now)
+    private void Track(string key, DateTimeOffset windowEnd)
     {
-        if (entries.Count < settings.MaxTrackedKeys)
-        {
-            return false;
-        }
+        entries[key] = new Entry(1, windowEnd);
+        expiryOrder.Enqueue((key, windowEnd));
 
-        Sweep(now, force: true);
-        return entries.Count >= settings.MaxTrackedKeys;
+        if (expiryOrder.Count > 2 * settings.MaxTrackedKeys)
+        {
+            RebuildExpiryOrder();
+        }
     }
 
-    private void Sweep(DateTimeOffset now, bool force)
+    private void RebuildExpiryOrder()
     {
-        if (!force && now < nextSweep)
+        var live = entries.OrderBy(pair => pair.Value.WindowEnd).Select(pair => (pair.Key, pair.Value.WindowEnd)).ToList();
+        expiryOrder.Clear();
+        foreach (var item in live)
         {
-            return;
+            expiryOrder.Enqueue(item);
         }
+    }
 
-        nextSweep = now + SweepInterval;
-        var expired = entries.Where(pair => pair.Value.WindowEnd <= now).Select(pair => pair.Key).ToList();
-        foreach (var key in expired)
+    private void RemoveExpired(DateTimeOffset now)
+    {
+        while (expiryOrder.TryPeek(out var next) && next.WindowEnd <= now)
         {
-            entries.Remove(key);
+            expiryOrder.Dequeue();
+            ExpiryChecks++;
+            if (entries.TryGetValue(next.Key, out var entry) && entry.WindowEnd == next.WindowEnd)
+            {
+                entries.Remove(next.Key);
+            }
         }
     }
 

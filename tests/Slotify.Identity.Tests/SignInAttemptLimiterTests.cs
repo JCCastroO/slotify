@@ -125,6 +125,74 @@ public class SignInAttemptLimiterTests
     }
 
     [Fact]
+    public async Task A_full_store_with_no_expired_keys_does_not_scan_for_each_new_key()
+    {
+        var limiter = Create(maxTrackedKeys: 1_000);
+        for (var i = 0; i < 1_000; i++)
+        {
+            await Start(limiter, i);
+        }
+
+        for (var i = 0; i < 500; i++)
+        {
+            await limiter.StartAsync($"extra{i}@example.com", "203.0.113.1", default);
+        }
+
+        Assert.Equal(0, limiter.ExpiryChecks);
+        Assert.Equal(1_000, limiter.TrackedKeys);
+    }
+
+    [Fact]
+    public async Task Keys_expiring_one_by_one_cost_one_check_each_and_make_room_in_order()
+    {
+        var limiter = Create(maxTrackedKeys: 1_000);
+        for (var i = 0; i < 1_000; i++)
+        {
+            await Start(limiter, i);
+            clock.Now += TimeSpan.FromSeconds(1);
+        }
+
+        for (var i = 0; i < 100; i++)
+        {
+            await limiter.StartAsync($"extra{i}@example.com", "203.0.113.1", default);
+        }
+
+        Assert.Equal(101, limiter.ExpiryChecks);
+        Assert.Equal(999, limiter.TrackedKeys);
+    }
+
+    [Fact]
+    public async Task Clearing_and_re_adding_keys_keeps_the_expiry_queue_bounded()
+    {
+        var limiter = Create(maxTrackedKeys: 1_000);
+        for (var i = 0; i < 20_000; i++)
+        {
+            await Start(limiter, i % 10);
+            await limiter.ClearAsync($"user{i % 10}@example.com", "203.0.113.1", default);
+        }
+
+        Assert.True(limiter.QueuedExpiries <= 2_000);
+        await Start(limiter, 1);
+        Assert.Equal(1, limiter.TrackedKeys);
+    }
+
+    [Fact]
+    public async Task A_cleared_and_re_added_key_expires_with_its_new_window()
+    {
+        var limiter = Create();
+        await Start(limiter, 1);
+        await limiter.ClearAsync("user1@example.com", "203.0.113.1", default);
+        clock.Now += TimeSpan.FromMinutes(10);
+        await Start(limiter, 1);
+
+        clock.Now += TimeSpan.FromMinutes(6);
+        await Start(limiter, 2);
+
+        Assert.Equal(2, limiter.TrackedKeys);
+        Assert.Equal(1, limiter.ExpiryChecks);
+    }
+
+    [Fact]
     public async Task A_full_store_of_expired_keys_makes_room_for_new_keys()
     {
         var limiter = Create(maxTrackedKeys: 1_000);
