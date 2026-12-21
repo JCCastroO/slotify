@@ -29,6 +29,7 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         }
         catch (DbUpdateException exception) when (Translate(exception) is { } error)
         {
+            ChangeTracker.Clear();
             return Result.Error(error);
         }
     }
