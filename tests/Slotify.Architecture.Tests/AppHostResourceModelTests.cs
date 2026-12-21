@@ -60,6 +60,32 @@ public class AppHostResourceModelTests
         var database = Assert.Single(model.Resources.OfType<PostgresDatabaseResource>());
 
         Assert.Equal("api", api.Name);
+        Assert.Contains(
+            api.Annotations.OfType<ResourceRelationshipAnnotation>(),
+            relationship => relationship.Resource == database && relationship.Type == "Reference");
+        var wait = Assert.Single(
+            api.Annotations.OfType<WaitAnnotation>(),
+            annotation => annotation.Resource == database);
+        Assert.Equal(WaitType.WaitUntilHealthy, wait.WaitType);
+    }
+
+    [Fact]
+    public void Jwt_signing_key_is_a_generated_secret_parameter()
+    {
+        var model = CreateModel();
+
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.JwtSigningKeyParameterName);
+
+        Assert.True(parameter.Secret);
+        var persisted = parameter.Default!;
+        Assert.Equal("UserSecretsParameterDefault", persisted.GetType().Name);
+        var inner = persisted.GetType()
+            .GetField("<parameterDefault>P", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(persisted);
+        var generated = Assert.IsType<GenerateParameterDefault>(inner);
+        Assert.True(generated.MinLength >= 32);
     }
 
     [Fact]
