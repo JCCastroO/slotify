@@ -70,6 +70,44 @@ public class AppHostResourceModelTests
     }
 
     [Fact]
+    public void Jwt_signing_key_is_a_generated_secret_parameter()
+    {
+        var model = CreateModel();
+
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.JwtSigningKeyParameterName);
+
+        Assert.True(parameter.Secret);
+        var persisted = parameter.Default!;
+        Assert.Equal("UserSecretsParameterDefault", persisted.GetType().Name);
+        var inner = persisted.GetType()
+            .GetField("<parameterDefault>P", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(persisted);
+        var generated = Assert.IsType<GenerateParameterDefault>(inner);
+        Assert.True(generated.MinLength >= 32);
+    }
+
+    [Fact]
+    public async Task Api_receives_the_jwt_signing_key_parameter_as_its_setting()
+    {
+        var model = CreateModel();
+        var api = Assert.Single(model.Resources.OfType<DotnetProjectResource>());
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.JwtSigningKeyParameterName);
+
+        var environment = new Dictionary<string, object>();
+        var context = new EnvironmentCallbackContext(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run), environmentVariables: environment);
+        foreach (var annotation in api.Annotations.OfType<EnvironmentCallbackAnnotation>())
+        {
+            await annotation.Callback(context);
+        }
+
+        Assert.Same(parameter, environment[SlotifyApplication.JwtSigningKeySetting]);
+    }
+
+    [Fact]
     public void Redis_and_rabbitmq_are_not_part_of_the_model()
     {
         var model = CreateModel();
@@ -77,5 +115,17 @@ public class AppHostResourceModelTests
         Assert.DoesNotContain(model.Resources, resource => resource is ContainerResource
             && (resource.Name.Contains("redis", StringComparison.OrdinalIgnoreCase)
                 || resource.Name.Contains("rabbit", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Theory]
+    [InlineData("Slotify.AppHost")]
+    [InlineData("Slotify.Api")]
+    public void Project_has_a_user_secrets_id(string project)
+    {
+        var path = Path.Combine(SolutionFiles.Root, "src", project, project + ".csproj");
+
+        var id = System.Xml.Linq.XDocument.Load(path).Descendants("UserSecretsId").Single().Value;
+
+        Assert.True(Guid.TryParse(id, out _));
     }
 }

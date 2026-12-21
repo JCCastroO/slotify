@@ -12,6 +12,11 @@ internal static class PackageReferenceRules
 
     private static readonly string[] DataAccessPackagePrefixes = ["Microsoft.EntityFrameworkCore", "Npgsql", "Aspire.Npgsql"];
 
+    private const string IdentityInfrastructure = "Slotify.Identity.Infrastructure";
+
+    private static readonly string[] TokenPackagePrefixes =
+        ["Microsoft.AspNetCore.Authentication.JwtBearer", "Microsoft.IdentityModel", "System.IdentityModel"];
+
     public static IReadOnlyList<string> OperationResultViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> packagesByProject) =>
     [
         .. packagesByProject
@@ -37,6 +42,17 @@ internal static class PackageReferenceRules
                 && (ProjectReferenceRules.ParseModuleProject(entry.Key) is not (_, var layer) || layer != "Infrastructure"))
             .Select(entry => $"{entry.Key}: only module Infrastructure projects and {Api} may reference EF Core or Npgsql packages"),
     ];
+
+    public static IReadOnlyList<string> TokenPackageViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> packagesByProject) =>
+    [
+        .. packagesByProject
+            .Where(entry => entry.Value.Any(IsTokenPackage))
+            .Where(entry => entry.Key != IdentityInfrastructure)
+            .Select(entry => $"{entry.Key}: only {IdentityInfrastructure} may reference JWT or IdentityModel packages"),
+    ];
+
+    public static bool IsTokenPackage(string package) =>
+        TokenPackagePrefixes.Any(prefix => package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     public static bool IsDataAccessPackage(string package) =>
         DataAccessPackagePrefixes.Any(prefix => package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
