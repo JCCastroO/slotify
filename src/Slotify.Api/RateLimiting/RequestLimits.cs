@@ -16,6 +16,8 @@ internal static class RequestLimits
 
     public const string ErrorCode = "rate_limited";
 
+    public const string Title = "Too many requests.";
+
     public const string ProblemType = "https://tools.ietf.org/html/rfc6585#section-4";
 
     public static IServiceCollection AddRequestLimits(this IServiceCollection services)
@@ -62,7 +64,7 @@ internal static class RequestLimits
         await TypedResults.Problem(new ProblemDetails
         {
             Status = StatusCodes.Status429TooManyRequests,
-            Title = "Too many requests.",
+            Title = Title,
             Type = ProblemType,
             Detail = "Too many requests from this client. Try again later.",
             Instance = http.Request.Path,
@@ -74,8 +76,10 @@ internal static class RequestLimits
         }).ExecuteAsync(http);
     }
 
+    public static int RetryAfterSeconds(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+
     private static int RetryAfterSeconds(RateLimitLease lease) =>
         lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
-            ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+            ? RetryAfterSeconds(retryAfter)
             : 1;
 }
