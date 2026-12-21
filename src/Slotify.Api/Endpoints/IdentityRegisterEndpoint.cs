@@ -13,6 +13,7 @@ internal static class IdentityRegisterEndpoint
                 (await sender.Send(new RegisterUser(request?.Email, request?.Password), cancellationToken))
                     .ToHttpResult(http, user => TypedResults.Json(new RegisterResponse(user.Id, user.Roles), statusCode: StatusCodes.Status201Created)))
             .WithName("IdentityRegister")
+            .AllowAnonymous()
             .Produces<RegisterResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict)

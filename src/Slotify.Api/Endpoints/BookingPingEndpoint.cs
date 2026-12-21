@@ -11,6 +11,7 @@ internal static class BookingPingEndpoint
         app.MapGet("/v1/booking/ping", async (string? message, string? fail, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
                 (await sender.Send(new Ping(message ?? "ping", fail), cancellationToken)).ToHttpResult(http))
             .WithName("BookingPing")
+            .AllowAnonymous()
             .Produces<string>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
