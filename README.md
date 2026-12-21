@@ -55,3 +55,15 @@ dotnet test
 The integration tests in the module test projects (`tests/Slotify.<Module>.Tests`) use Testcontainers to start a throwaway PostgreSQL container (`postgres:17`), so a container runtime must be running when you run `dotnet test`. They do not need the AppHost or `aspire run`, and they do not touch the `slotify-postgres-data` volume. The container is removed when the tests finish. Without a running container runtime, those tests fail at startup.
 
 Testcontainers detects Docker automatically. Podman is not verified for the tests.
+
+Tests that need a container runtime (they use the `PostgresFixture` Testcontainers collection): in `Slotify.Booking.Tests`, `BookingMigrationTests`, `HealthEndpointTests`, `SwaggerTests`, `StartupTelemetryTests`, `UnhandledExceptionTests` and `TemplateLeftoverTests`; plus `CatalogMigrationTests`, `IdentityMigrationTests`, `NotificationsMigrationTests` and `PaymentsMigrationTests` in their own projects. These do not need Docker: `BookingErrorsTests`, `MediatRRegistrationTests` and `ResultProblemDetailsTests` in `Slotify.Booking.Tests`, and every test in `Slotify.Architecture.Tests`.
+
+## Package management
+
+All NuGet versions live in `Directory.Packages.props` (Central Package Management). A `PackageReference` never carries a `Version`; adding or upgrading a package means editing only that file. Shared project properties live in `Directory.Build.props`. See [docs/package-management.md](docs/package-management.md) for the full rules.
+
+Check for known vulnerabilities with:
+
+```bash
+dotnet list package --vulnerable --include-transitive
+```
