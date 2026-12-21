@@ -34,6 +34,11 @@ public static class IdentityErrors
     public static IdentityException UserNotFound { get; } =
         new("identity.not_found.user", "The user was not found.");
 
+    public const string SignInBlockedCode = "identity.rate_limited.sign_in_blocked";
+
+    public static IdentityException SignInBlocked(TimeSpan retryAfter) =>
+        new(SignInBlockedCode, "Too many failed sign-in attempts. Try again later.", retryAfter: retryAfter);
+
     public static IdentityException SignInInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("identity.validation.sign_in_invalid", "The sign-in request is not valid.", fieldErrors);
 

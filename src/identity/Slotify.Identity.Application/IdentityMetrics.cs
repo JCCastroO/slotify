@@ -56,6 +56,7 @@ internal sealed class IdentityMetrics
         {
             SignInOutcome.Success => "success",
             SignInOutcome.InvalidCredentials => "invalid_credentials",
+            SignInOutcome.Blocked => "blocked",
             _ => "invalid",
         });
         signIns.Add(1, tag);
@@ -74,5 +75,6 @@ internal enum SignInOutcome
 {
     Success,
     InvalidCredentials,
+    Blocked,
     Invalid,
 }

@@ -13,6 +13,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task<string> CreateDatabaseAsync()
     {
+        NpgsqlConnection.ClearAllPools();
         var name = "test_" + Guid.NewGuid().ToString("N");
         await using var connection = new NpgsqlConnection(container.GetConnectionString());
         await connection.OpenAsync();
