@@ -16,6 +16,8 @@ public static class CatalogModule
     {
         TimeZoneSelfCheck.Run();
 
+        builder.Services.AddCatalogApplication();
+
         builder.Services.AddDbContext<CatalogDbContext>((services, options) =>
             options.UseCatalogNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<CatalogDbContext>();
