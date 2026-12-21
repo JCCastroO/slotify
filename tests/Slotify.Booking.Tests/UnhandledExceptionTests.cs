@@ -6,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -114,6 +115,80 @@ public class UnhandledExceptionTests(PostgresFixture postgres)
         }
     }
 
+    [Theory]
+    [InlineData("Development", 400, "The request is invalid.", "15.5.1")]
+    [InlineData("Production", 400, "The request is invalid.", "15.5.1")]
+    [InlineData("Development", 413, "The request body is too large.", "15.5.14")]
+    [InlineData("Production", 413, "The request body is too large.", "15.5.14")]
+    public async Task Bad_http_requests_return_their_own_status_with_generic_text_and_are_not_unexpected(string environment, int status, string title, string section)
+    {
+        var capture = new Capture
+        {
+            Fail = _ => Task.FromResult<Exception>(new BadHttpRequestException(Secret, status)),
+        };
+        await using var factory = await ThrowingFactoryAsync(environment, capture);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+        var measurements = new List<(long Value, int Status, string Code)>();
+        using var listener = ListenToFailedResults(factory, measurements);
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(Secret, text);
+        Assert.DoesNotContain(nameof(BadHttpRequestException), text);
+        Assert.DoesNotContain(" at ", text);
+        var body = JsonSerializer.Deserialize<JsonElement>(text);
+        Assert.Equal(status, body.GetProperty("status").GetInt32());
+        Assert.Equal(title, body.GetProperty("title").GetString());
+        Assert.Equal("The server could not process the request.", body.GetProperty("detail").GetString());
+        Assert.Equal("https://tools.ietf.org/html/rfc9110#section-" + section, body.GetProperty("type").GetString());
+        Assert.Equal("/v1/booking/ping", body.GetProperty("instance").GetString());
+        Assert.Equal("bad_request", body.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("traceId").GetString()));
+        Assert.DoesNotContain(capture.Logs, e => e.Level >= LogLevel.Error && e.Error is not null);
+        lock (measurements)
+        {
+            Assert.Equal([(1L, status, "bad_request")], measurements);
+        }
+    }
+
+    [Fact]
+    public async Task Client_aborts_are_neither_logged_as_errors_nor_counted()
+    {
+        var capture = new Capture
+        {
+            Fail = async token =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return new InvalidOperationException("unreachable");
+            },
+        };
+        await using var factory = await ThrowingFactoryAsync(Environments.Production, capture);
+        using var client = factory.CreateClient();
+        var measurements = new List<(long Value, int Status, string Code)>();
+        using var listener = ListenToFailedResults(factory, measurements);
+        using var abort = new CancellationTokenSource();
+
+        var request = client.GetAsync("/v1/booking/ping", abort.Token);
+        await capture.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await abort.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+        await Task.Delay(500);
+
+        lock (capture.Logs)
+        {
+            Assert.DoesNotContain(capture.Logs, e => e.Level >= LogLevel.Error && e.Error is not null);
+        }
+
+        lock (measurements)
+        {
+            Assert.Empty(measurements);
+        }
+    }
+
     private static List<Activity> RequestActivities(Capture capture)
     {
         lock (capture.Activities)
@@ -169,6 +244,10 @@ public class UnhandledExceptionTests(PostgresFixture postgres)
     {
         public Exception? Thrown { get; set; }
 
+        public Func<CancellationToken, Task<Exception>> Fail { get; set; } = _ => Task.FromResult<Exception>(new InvalidOperationException(Secret));
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public List<(LogLevel Level, Exception? Error, List<(string, object?)> State)> Logs { get; } = [];
 
         public List<Activity> Activities { get; } = [];
@@ -212,9 +291,10 @@ public class UnhandledExceptionTests(PostgresFixture postgres)
 
     private sealed class ThrowingSender(Capture capture) : ISender
     {
-        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
-            capture.Thrown = new InvalidOperationException(Secret);
+            capture.Started.TrySetResult();
+            capture.Thrown = await capture.Fail(cancellationToken);
             throw capture.Thrown;
         }
 
