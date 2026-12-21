@@ -18,12 +18,16 @@ builder.AddNotificationsModule();
 builder.AddIdentityModule();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+builder.Services.AddSwaggerGen(options =>
 {
-    Title = "Slotify API",
-    Version = "v1",
-    Description = "Booking API for local businesses, with protection against double booking.",
-}));
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Slotify API",
+        Version = "v1",
+        Description = "Booking API for local businesses, with protection against double booking.",
+    });
+    options.AddBearerSecurity();
+});
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
 
@@ -58,6 +62,7 @@ app.UseAuthorization();
 app.MapBookingPing();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
+app.MapIdentityMe();
 
 app.Run();
 
