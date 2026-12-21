@@ -19,17 +19,17 @@ five modules (Catalog, Booking, Payments, Notifications, Identity), each split i
 Domain / Application / Infrastructure / Contracts. Other modules may reference only
 `<Module>.Contracts`.
 
-Facts NOT yet verified (the developer must check them and record them in the PR):
+Verified facts (2026-12-21, issue #5):
 
-- Latest version of `Divino.OperationResult` and that it targets `net10.0` or a
-  compatible TFM (`netstandard2.x`, `net8.0+`).
-- Its license and maintenance state (last release, maintainers).
-- Its transitive dependencies. Domain must stay free of framework dependencies
-  (ASP.NET Core, EF Core, MediatR).
-- Its public API: how success and failure are represented, whether non-generic
-  `Result` and `Result<T>` both exist, and whether an error carries a **category**
-  (validation, not found, conflict, ...) and a **code**. Issue #10 builds the HTTP
-  mapping on this.
+- Version 5.0.0, published 2026-11-18, MIT license. Targets `net8.0`, `net10.0` and
+  `net11.0`, with zero dependencies (no ASP.NET Core, EF Core or MediatR).
+- The namespace and assembly name are `OperationResult`, not `Divino.OperationResult`.
+- `Result` and `Result<T>` are structs. Factories: `Result.Success()`,
+  `Result.Success<T>(value)`, `Result.Error(exception)`, `Result.Error<T>(exception)`.
+  Members: `IsSuccess`, `Exception`, `TryGetValue(out T)`, `GetValueOrDefault()`,
+  `ErrorIs<TException>()`.
+- The error is a plain `System.Exception`. It carries **no category and no code**.
+- Union pattern matching on results needs C# 15 / .NET 11, so it is not used.
 
 ## Decision (proposed)
 
@@ -47,19 +47,20 @@ Facts NOT yet verified (the developer must check them and record them in the PR)
 2. A module adds the reference **when it first uses it**. Issue #5 wires Booking only;
    the other modules add it with their first domain or application code.
 3. **Error definitions are per module**, in `<Module>.Domain` (for example a static
-   `BookingErrors` class), built with the error type that Divino provides. There is no
+   `BookingErrors` class), built with the per-module exception of point 4. There is no
    shared error catalogue project.
-4. **Error category and code**, depending on what verification shows:
-   - If Divino errors carry a category and a code, use them as they are.
-   - If they carry a code but no category, error codes follow the convention
-     `<module>.<category>.<name>` (for example `booking.conflict.slot_unavailable`),
-     where `<category>` is one of `validation`, `business`, `not_found`, `conflict`,
-     `unexpected`. The Api mapper (ADR 0004) reads the category from the code. This is
-     a naming convention, not a new Result type.
-   - If they carry neither, the developer stops and reports, because #10 cannot be
-     built without changing this ADR.
-5. Domain may depend on the package **only if** verification shows it has no framework
-   dependencies. If it does, the developer stops and reports.
+4. **Error category and code.** Divino errors carry neither, so (human decision,
+   2026-12-21, issue #5) each module defines an exception subclass in its Domain, for
+   example `BookingException : Exception` with a `Code`. It is returned through
+   `Result.Error` and not thrown. Codes follow the convention
+   `<module>.<category>.<name>` (for example `booking.conflict.slot_unavailable`),
+   where `<category>` is one of `validation`, `business`, `not_found`, `conflict`,
+   `unexpected`. The category is read from the code. This is a naming convention, not
+   a new Result type.
+   **Open point for #10:** how the Api mapper reads the code across modules without a
+   shared exception type is not decided. #10 must decide it.
+5. Domain depends on the package: verification shows it has no framework
+   dependencies.
 6. Future shared domain primitives (entity / aggregate root base, `IDomainEvent`) are
    defined per module for now. Whether to share them is a later decision.
 
