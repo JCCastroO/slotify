@@ -17,7 +17,8 @@ Convention: "Result<T> inside, ProblemDetails at the API edge". Routes use the `
 prefix and kebab-case. The errors of `Divino.OperationResult` are plain exceptions with no
 category or code. ADR 0001 says how each failure gets a category and a stable code:
 a per-module exception with a code following `<module>.<category>.<name>`. How the
-mapper reads that code across modules is an open point for #10 (ADR 0001, point 4).
+mapper reads that code across modules was decided in #10: `Exception.Data` keys
+`slotify.error.code` and `slotify.error.field_errors` (ADR 0001, point 4).
 
 ## Decision (proposed)
 
