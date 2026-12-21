@@ -1,13 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Slotify.Booking.Application;
+using Slotify.Booking.Infrastructure.Persistence;
 
 namespace Slotify.Booking.Infrastructure;
 
 public static class BookingModule
 {
+    public const string ConnectionName = "slotify";
+
     public static IHostApplicationBuilder AddBookingModule(this IHostApplicationBuilder builder)
     {
         builder.Services.AddBookingApplication();
+
+        builder.Services.AddDbContext<BookingDbContext>((services, options) =>
+            options.UseBookingNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
+        builder.EnrichNpgsqlDbContext<BookingDbContext>();
+
         return builder;
+    }
+
+    public static async Task MigrateBookingModuleAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
+        await context.Database.MigrateAsync(cancellationToken);
     }
 }

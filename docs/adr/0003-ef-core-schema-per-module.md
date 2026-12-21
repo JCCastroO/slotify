@@ -80,3 +80,18 @@ compatibility must be verified by the developer and pinned in
   Testcontainers test must prove that the `booking` schema and its history table exist
   after migration and that nothing is created in `public`.
 - Architecture tests must enforce the reference rule in point 6.
+
+## Verified facts (2026-12-21, issue #7)
+
+- Pinned: `Microsoft.EntityFrameworkCore` and `.Relational` and `.Design` 10.0.16,
+  `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4, `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL`
+  17.0.1 (all have `net10.0` assets; the Aspire package requires Npgsql EF 10.0.4),
+  `Testcontainers.PostgreSql` 4.17.0 (tests only). `.Relational` is pinned directly to avoid
+  an assembly version conflict with the 10.0.15 that Npgsql EF requests.
+- `AddDbContext` + `EnrichNpgsqlDbContext` works; the fallback was not needed.
+- An empty initial migration still creates the `booking` schema (EF creates it with the
+  history table), so no manual `EnsureSchema` is needed.
+- Startup migration runs before hosted services start, so migration spans are not exported;
+  traces cover everything after startup. No dedicated EF Core OpenTelemetry package is used
+  (the available one is prerelease only); Npgsql spans come from the Aspire integration and
+  the `Microsoft.EntityFrameworkCore` meter is added in ServiceDefaults.
