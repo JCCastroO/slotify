@@ -17,7 +17,8 @@ Convention: "Result<T> inside, ProblemDetails at the API edge". Routes use the `
 prefix and kebab-case. The errors of `Divino.OperationResult` are plain exceptions with no
 category or code. ADR 0001 says how each failure gets a category and a stable code:
 a per-module exception with a code following `<module>.<category>.<name>`. How the
-mapper reads that code across modules is an open point for #10 (ADR 0001, point 4).
+mapper reads that code across modules was decided in #10: `Exception.Data` keys
+`slotify.error.code` and `slotify.error.field_errors` (ADR 0001, point 4).
 
 ## Decision (proposed)
 
@@ -50,8 +51,11 @@ mapper reads that code across modules is an open point for #10 (ADR 0001, point 
    (Development only).
 6. **Metrics**: a counter (for example `slotify.api.failed_results`) tagged with
    `status_code` and `error_code`, created through `IMeterFactory` with its meter
-   registered in OpenTelemetry via ServiceDefaults. `error_code` is a closed set of
-   codes, never free text.
+   registered in OpenTelemetry via ServiceDefaults. Decided in issue #10: `error_code` is
+   a bounded pattern, not a catalogue: one of the 5 modules (`booking`, `catalog`,
+   `payments`, `notifications`, `identity`), one of the 5 categories, and a snake_case
+   name of up to 64 characters (`^[a-z][a-z0-9_]{0,63}$`). Anything else is reported as
+   the fixed fallback `api.unexpected.unknown`. It is never free text.
 7. **Test location**: Api integration tests (`WebApplicationFactory<Program>`) go in
    the existing `tests/Slotify.Booking.Tests` project. The sample endpoint is Booking's,
    and the config forbids new projects. That project references `Slotify.Api` and
@@ -73,6 +77,7 @@ mapper reads that code across modules is an open point for #10 (ADR 0001, point 
 ## Consequences
 
 - A new error category needs a row in this table and a test.
+- A new module needs the `error_code` pattern in `Slotify.Api` updated (issue #10).
 - 409 is the expected answer to the core double-booking race, and clients can rely on
   it.
 - `Slotify.Booking.Tests` references `Slotify.Api`, so it compiles every module. This is

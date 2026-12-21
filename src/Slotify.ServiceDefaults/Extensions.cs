@@ -58,7 +58,8 @@ public static class Extensions
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
-                    .AddMeter("Microsoft.EntityFrameworkCore");
+                    .AddMeter("Microsoft.EntityFrameworkCore")
+                    .AddMeter("Slotify.Api");
             })
             .WithTracing(tracing =>
             {

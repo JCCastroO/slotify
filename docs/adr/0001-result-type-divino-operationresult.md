@@ -57,8 +57,11 @@ Verified facts (2026-12-21, issue #5):
    where `<category>` is one of `validation`, `business`, `not_found`, `conflict`,
    `unexpected`. The category is read from the code. This is a naming convention, not
    a new Result type.
-   **Open point for #10:** how the Api mapper reads the code across modules without a
-   shared exception type is not decided. #10 must decide it.
+   **Decided in issue #10:** the module exception writes its code to the BCL
+   `Exception.Data` under the key `slotify.error.code`, and, for validation, field
+   errors as `Dictionary<string, string[]>` under `slotify.error.field_errors`. The Api
+   mapper reads only those keys, with no reference to module Domain types and no
+   reflection. A missing or malformed code, or an unknown category, maps to 500.
 5. Domain depends on the package: verification shows it has no framework
    dependencies.
 6. Future shared domain primitives (entity / aggregate root base, `IDomainEvent`) are

@@ -5,4 +5,8 @@
     <PackageReference Include="MediatR" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
+  </ItemGroup>
+
 </Project>
