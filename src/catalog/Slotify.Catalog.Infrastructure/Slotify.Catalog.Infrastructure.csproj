@@ -13,6 +13,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Slotify.Catalog.Application\Slotify.Catalog.Application.csproj" />
+    <ProjectReference Include="..\Slotify.Catalog.Domain\Slotify.Catalog.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Slotify.Catalog.Tests" />
   </ItemGroup>
 
 </Project>
