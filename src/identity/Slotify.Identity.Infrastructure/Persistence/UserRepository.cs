@@ -11,5 +11,5 @@ internal sealed class UserRepository(IdentityDbContext context) : IUserRepositor
         context.Users.FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
 
     public Task<User?> GetByEmailAsync(Email email, CancellationToken cancellationToken) =>
-        context.Users.FirstOrDefaultAsync(user => user.Email.Value == email.Value, cancellationToken);
+        context.Users.FirstOrDefaultAsync(user => user.Email == email, cancellationToken);
 }

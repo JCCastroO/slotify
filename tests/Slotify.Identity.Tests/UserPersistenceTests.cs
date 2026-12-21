@@ -163,6 +163,80 @@ public class UserPersistenceTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Users_sharing_role_instances_in_one_context_all_keep_their_roles()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var ids = new List<Guid>();
+        await using (var context = NewContext(connectionString))
+        {
+            var repository = new UserRepository(context);
+            foreach (var email in new[] { "a@example.com", "b@example.com", "c@example.com" })
+            {
+                var user = User.Register(AnEmail(email), "hash");
+                user.AddRole(Role.Owner);
+                user.AddRole(Role.Professional);
+                ids.Add(user.Id);
+                repository.Add(user);
+            }
+
+            Assert.True((await ((IIdentityUnitOfWork)context).SaveChangesAsync(default)).IsSuccess);
+        }
+
+        await using var reading = NewContext(connectionString);
+        foreach (var id in ids)
+        {
+            var reloaded = await new UserRepository(reading).GetByIdAsync(id, default);
+            Assert.Equal(["client", "owner", "professional"], reloaded!.Roles.Select(role => role.Value).Order());
+        }
+    }
+
+    [Fact]
+    public async Task The_same_role_added_to_several_loaded_users_is_saved_for_each()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var ids = new[]
+        {
+            await SeedUserAsync(connectionString, "a@example.com"),
+            await SeedUserAsync(connectionString, "b@example.com"),
+            await SeedUserAsync(connectionString, "c@example.com"),
+        };
+        await using (var context = NewContext(connectionString))
+        {
+            var repository = new UserRepository(context);
+            foreach (var id in ids)
+            {
+                (await repository.GetByIdAsync(id, default))!.AddRole(Role.Owner);
+            }
+
+            Assert.True((await ((IIdentityUnitOfWork)context).SaveChangesAsync(default)).IsSuccess);
+        }
+
+        await using var reading = NewContext(connectionString);
+        foreach (var id in ids)
+        {
+            var reloaded = await new UserRepository(reading).GetByIdAsync(id, default);
+            Assert.Equal(["client", "owner"], reloaded!.Roles.Select(role => role.Value).Order());
+        }
+    }
+
+    [Fact]
+    public async Task Two_users_built_from_the_same_email_instance_return_email_taken()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var email = AnEmail();
+        await using var context = NewContext(connectionString);
+        var repository = new UserRepository(context);
+        repository.Add(User.Register(email, "one"));
+        repository.Add(User.Register(email, "two"));
+
+        var result = await ((IIdentityUnitOfWork)context).SaveChangesAsync(default);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("identity.conflict.email_taken", Assert.IsType<IdentityException>(result.Exception).Code);
+        Assert.Equal(0L, await Scalar(connectionString, "SELECT count(*) FROM identity.users"));
+    }
+
+    [Fact]
     public async Task Other_database_errors_are_not_translated()
     {
         var connectionString = await MigratedDatabaseAsync();

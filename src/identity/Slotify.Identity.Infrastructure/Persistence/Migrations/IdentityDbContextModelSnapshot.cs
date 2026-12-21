@@ -29,6 +29,12 @@ namespace Slotify.Identity.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -36,59 +42,44 @@ namespace Slotify.Identity.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_email");
+
                     b.ToTable("users", "identity");
+                });
+
+            modelBuilder.Entity("Slotify.Identity.Domain.UserRole", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Role")
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.HasKey("UserId", "Role")
+                        .HasName("pk_user_roles");
+
+                    b.ToTable("user_roles", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_user_roles_role", "role IN ('client', 'professional', 'owner')");
+                        });
+                });
+
+            modelBuilder.Entity("Slotify.Identity.Domain.UserRole", b =>
+                {
+                    b.HasOne("Slotify.Identity.Domain.User", null)
+                        .WithMany("userRoles")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Slotify.Identity.Domain.User", b =>
                 {
-                    b.OwnsOne("Slotify.Identity.Domain.Email", "Email", b1 =>
-                        {
-                            b1.Property<Guid>("UserId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<string>("Value")
-                                .IsRequired()
-                                .HasMaxLength(254)
-                                .HasColumnType("character varying(254)")
-                                .HasColumnName("email");
-
-                            b1.HasKey("UserId");
-
-                            b1.HasIndex("Value")
-                                .IsUnique()
-                                .HasDatabaseName("ux_users_email");
-
-                            b1.ToTable("users", "identity");
-
-                            b1.WithOwner()
-                                .HasForeignKey("UserId");
-                        });
-
-                    b.OwnsMany("Slotify.Identity.Domain.Role", "Roles", b1 =>
-                        {
-                            b1.Property<Guid>("user_id")
-                                .HasColumnType("uuid");
-
-                            b1.Property<string>("Value")
-                                .HasColumnType("text")
-                                .HasColumnName("role");
-
-                            b1.HasKey("user_id", "Value")
-                                .HasName("pk_user_roles");
-
-                            b1.ToTable("user_roles", "identity", t =>
-                                {
-                                    t.HasCheckConstraint("ck_user_roles_role", "role IN ('client', 'professional', 'owner')");
-                                });
-
-                            b1.WithOwner()
-                                .HasForeignKey("user_id");
-                        });
-
-                    b.Navigation("Email")
-                        .IsRequired();
-
-                    b.Navigation("Roles");
+                    b.Navigation("userRoles");
                 });
 #pragma warning restore 612, 618
         }

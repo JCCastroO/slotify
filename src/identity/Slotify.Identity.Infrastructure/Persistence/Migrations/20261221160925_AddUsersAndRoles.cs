@@ -33,8 +33,8 @@ namespace Slotify.Identity.Infrastructure.Persistence.Migrations
                 schema: "identity",
                 columns: table => new
                 {
-                    role = table.Column<string>(type: "text", nullable: false),
-                    user_id = table.Column<Guid>(type: "uuid", nullable: false)
+                    user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    role = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>
                 {

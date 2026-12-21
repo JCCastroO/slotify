@@ -2,7 +2,7 @@ namespace Slotify.Identity.Domain;
 
 public sealed class User
 {
-    private readonly HashSet<Role> roles = [];
+    private readonly List<UserRole> userRoles = [];
 
     private User()
     {
@@ -15,7 +15,7 @@ public sealed class User
         Id = id;
         Email = email;
         PasswordHash = passwordHash;
-        roles.Add(Role.Client);
+        userRoles.Add(new UserRole(id, Role.Client));
     }
 
     public Guid Id { get; private set; }
@@ -24,7 +24,7 @@ public sealed class User
 
     public string PasswordHash { get; private set; }
 
-    public IReadOnlyCollection<Role> Roles => roles;
+    public IReadOnlyCollection<Role> Roles => userRoles.Select(userRole => userRole.Role).ToList();
 
     public static User Register(Email email, string passwordHash)
     {
@@ -38,6 +38,9 @@ public sealed class User
     {
         ArgumentNullException.ThrowIfNull(role);
 
-        roles.Add(role);
+        if (userRoles.All(userRole => userRole.Role != role))
+        {
+            userRoles.Add(new UserRole(Id, role));
+        }
     }
 }

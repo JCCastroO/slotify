@@ -37,6 +37,20 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     {
         modelBuilder.HasDefaultSchema(Schema);
 
+        modelBuilder.Entity<UserRole>(userRole =>
+        {
+            userRole.ToTable("user_roles", table => table.HasCheckConstraint(
+                "ck_user_roles_role",
+                "role IN ('client', 'professional', 'owner')"));
+            userRole.Property(entity => entity.UserId).HasColumnName("user_id");
+            userRole.Property(entity => entity.Role)
+                .HasColumnName("role")
+                .HasConversion(
+                    role => role.Value,
+                    value => ReadRole(value));
+            userRole.HasKey(entity => new { entity.UserId, entity.Role }).HasName(UserRolesPrimaryKey);
+        });
+
         modelBuilder.Entity<User>(user =>
         {
             user.ToTable("users");
@@ -44,25 +58,25 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             user.Property(entity => entity.Id).HasColumnName("id").ValueGeneratedNever();
             user.Property(entity => entity.PasswordHash).HasColumnName("password_hash").IsRequired();
 
-            user.OwnsOne(entity => entity.Email, email =>
-            {
-                email.Property(value => value.Value).HasColumnName("email").HasMaxLength(Email.MaxLength).IsRequired();
-                email.HasIndex(value => value.Value).IsUnique().HasDatabaseName(UniqueEmailIndex);
-            });
-            user.Navigation(entity => entity.Email).IsRequired();
-
-            user.OwnsMany(entity => entity.Roles, role =>
-            {
-                role.ToTable("user_roles", table => table.HasCheckConstraint(
-                    "ck_user_roles_role",
-                    "role IN ('client', 'professional', 'owner')"));
-                role.WithOwner().HasForeignKey("user_id");
-                role.Property(value => value.Value).HasColumnName("role").IsRequired();
-                role.HasKey("user_id", nameof(Role.Value)).HasName(UserRolesPrimaryKey);
-            });
-            user.Navigation(entity => entity.Roles).UsePropertyAccessMode(PropertyAccessMode.Field);
+            user.Property(entity => entity.Email)
+                .HasColumnName("email")
+                .HasMaxLength(Email.MaxLength)
+                .IsRequired()
+                .HasConversion(
+                    email => email.Value,
+                    value => ReadEmail(value));
+            user.HasIndex(entity => entity.Email).IsUnique().HasDatabaseName(UniqueEmailIndex);
+            user.Ignore(entity => entity.Roles);
+            user.HasMany<UserRole>("userRoles").WithOne().HasForeignKey(userRole => userRole.UserId);
+            user.Navigation("userRoles").AutoInclude();
         });
     }
+
+    private static Email ReadEmail(string value) =>
+        Email.Create(value).TryGetValue(out var email) ? email : throw new InvalidOperationException("Stored email is invalid.");
+
+    private static Role ReadRole(string value) =>
+        Role.Parse(value).TryGetValue(out var role) ? role : throw new InvalidOperationException("Stored role is invalid.");
 
     private static IdentityException? Translate(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: UniqueViolation } postgres
