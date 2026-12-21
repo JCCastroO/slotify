@@ -242,14 +242,14 @@ public class RegisterEndpointTests(PostgresFixture postgres)
         var document = JsonSerializer.Deserialize<JsonElement>(await client.GetStringAsync("/swagger/v1/swagger.json"));
 
         var responses = document.GetProperty("paths").GetProperty(Route).GetProperty("post").GetProperty("responses");
-        foreach (var status in new[] { "201", "400", "409" })
+        foreach (var status in new[] { "201", "400", "409", "429" })
         {
             Assert.True(responses.TryGetProperty(status, out _), $"Missing response {status}");
         }
     }
 
     [Fact]
-    public void Endpoint_declares_201_400_409_and_500()
+    public void Endpoint_declares_201_400_409_429_and_500()
     {
         using var factory = ApiFactory.Create(Environments.Production);
         var endpoint = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
@@ -258,7 +258,7 @@ public class RegisterEndpointTests(PostgresFixture postgres)
 
         var produced = endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);
 
-        Assert.Equal([201, 400, 409, 500], produced.Order());
+        Assert.Equal([201, 400, 409, 429, 500], produced.Order());
     }
 
     private static async Task<long> CountUsersAsync(string connectionString) =>

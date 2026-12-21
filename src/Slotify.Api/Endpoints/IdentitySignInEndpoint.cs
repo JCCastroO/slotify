@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Slotify.Api.Errors;
+using Slotify.Api.RateLimiting;
 using Slotify.Identity.Application;
 
 namespace Slotify.Api.Endpoints;
@@ -14,9 +15,11 @@ internal static class IdentitySignInEndpoint
                     .ToHttpResult(http, signedIn => TypedResults.Ok(new SignInResponse(signedIn.Token.Value, "Bearer", signedIn.Token.ExpiresAt))))
             .WithName("IdentitySignIn")
             .AllowAnonymous()
+            .RequireRateLimiting(RequestLimits.SignInPolicy)
             .Produces<SignInResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;
