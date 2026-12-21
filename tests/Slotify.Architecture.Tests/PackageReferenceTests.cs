@@ -77,6 +77,55 @@ public class PackageReferenceTests
         Assert.Empty(PackageReferenceRules.MediatRViolations(Check(project, PackageReferenceRules.MediatR)));
     }
 
+    [Fact]
+    public void Only_module_infrastructure_and_api_reference_ef_core_and_npgsql()
+    {
+        var violations = PackageReferenceRules.DataAccessViolations(SolutionFiles.SourcePackageReferences());
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void Booking_infrastructure_does_reference_ef_core_and_npgsql()
+    {
+        var packages = SolutionFiles.SourcePackageReferences()["Slotify.Booking.Infrastructure"];
+
+        Assert.Contains("Microsoft.EntityFrameworkCore", packages);
+        Assert.Contains("Npgsql.EntityFrameworkCore.PostgreSQL", packages);
+        Assert.Contains("Aspire.Npgsql.EntityFrameworkCore.PostgreSQL", packages);
+    }
+
+    [Theory]
+    [InlineData("Slotify.Booking.Domain", "Microsoft.EntityFrameworkCore")]
+    [InlineData("Slotify.Booking.Application", "Microsoft.EntityFrameworkCore.Relational")]
+    [InlineData("Slotify.Booking.Contracts", "Npgsql")]
+    [InlineData("Slotify.ServiceDefaults", "Npgsql.EntityFrameworkCore.PostgreSQL")]
+    [InlineData("Slotify.AppHost", "Aspire.Npgsql.EntityFrameworkCore.PostgreSQL")]
+    [InlineData("Slotify.Catalog.Domain", "Microsoft.EntityFrameworkCore.Design")]
+    public void Other_projects_referencing_ef_core_or_npgsql_are_violations(string project, string package)
+    {
+        var violations = PackageReferenceRules.DataAccessViolations(Check(project, package));
+
+        Assert.Single(violations);
+        Assert.Contains(project, violations[0]);
+    }
+
+    [Theory]
+    [InlineData("Slotify.Booking.Infrastructure", "Microsoft.EntityFrameworkCore")]
+    [InlineData("Slotify.Catalog.Infrastructure", "Npgsql.EntityFrameworkCore.PostgreSQL")]
+    [InlineData("Slotify.Api", "Microsoft.EntityFrameworkCore")]
+    public void Allowed_projects_referencing_ef_core_or_npgsql_are_not_violations(string project, string package)
+    {
+        Assert.Empty(PackageReferenceRules.DataAccessViolations(Check(project, package)));
+    }
+
+    [Fact]
+    public void Unrelated_packages_are_not_data_access_packages()
+    {
+        Assert.False(PackageReferenceRules.IsDataAccessPackage("Aspire.Hosting.PostgreSQL"));
+        Assert.False(PackageReferenceRules.IsDataAccessPackage("MediatR"));
+    }
+
     private static Dictionary<string, IReadOnlyCollection<string>> Check(string project, string package = PackageReferenceRules.OperationResult) =>
         new() { [project] = [package] };
 }
