@@ -55,7 +55,13 @@ mapper reads that code across modules was decided in #10: `Exception.Data` keys
    a bounded pattern, not a catalogue: one of the 5 modules (`booking`, `catalog`,
    `payments`, `notifications`, `identity`), one of the 5 categories, and a snake_case
    name of up to 64 characters (`^[a-z][a-z0-9_]{0,63}$`). Anything else is reported as
-   the fixed fallback `api.unexpected.unknown`. It is never free text.
+   the fixed fallback `api.unexpected.unknown`. It is never free text. A second fixed
+   value, `unexpected`, is used for unhandled exceptions caught by the `IExceptionHandler`
+   (point 4), together with `status_code` 500. The same value is the `code` extension of
+   that response. `BadHttpRequestException` (malformed request, body too large) is a
+   client error: the handler answers with the exception's own status, generic text, the
+   fixed `code` / `error_code` `bad_request`, and logs at Information, not as an error.
+   Client aborts are skipped by the framework's exception middleware before any handler.
 7. **Test location**: Api integration tests (`WebApplicationFactory<Program>`) go in
    the existing `tests/Slotify.Booking.Tests` project. The sample endpoint is Booking's,
    and the config forbids new projects. That project references `Slotify.Api` and

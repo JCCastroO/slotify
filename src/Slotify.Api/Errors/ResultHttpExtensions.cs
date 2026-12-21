@@ -9,6 +9,7 @@ public static class ResultHttpExtensions
         services.AddProblemDetails();
         services.AddSingleton<ApiMetrics>();
         services.AddSingleton<ResultProblemMapper>();
+        services.AddExceptionHandler<UnhandledExceptionHandler>();
         return services;
     }
 

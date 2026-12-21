@@ -32,6 +32,8 @@ if (app.Environment.IsDevelopment())
     await app.Services.MigrateIdentityModuleAsync();
 }
 
+app.UseExceptionHandler();
+
 app.MapDefaultEndpoints();
 
 // Configure the HTTP request pipeline.

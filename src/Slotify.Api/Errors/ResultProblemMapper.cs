@@ -12,11 +12,15 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
 
     public const string FallbackErrorCode = "api.unexpected.unknown";
 
-    private const string UnexpectedTitle = "An unexpected error occurred.";
+    public const string UnexpectedTitle = "An unexpected error occurred.";
 
-    private const string UnexpectedDetail = "The server could not complete the request.";
+    public const string UnexpectedDetail = "The server could not complete the request.";
 
-    private const string RfcBase = "https://tools.ietf.org/html/rfc9110#section-";
+    public const string UnexpectedSection = "15.6.1";
+
+    public const string RfcBase = "https://tools.ietf.org/html/rfc9110#section-";
+
+    public const string UnexpectedType = RfcBase + UnexpectedSection;
 
     public IResult Map(Exception? error, HttpContext http)
     {
@@ -93,7 +97,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     }
 
     private IResult Unexpected(string code, HttpContext http) =>
-        Problem(StatusCodes.Status500InternalServerError, UnexpectedTitle, "15.6.1", UnexpectedDetail, code, http);
+        Problem(StatusCodes.Status500InternalServerError, UnexpectedTitle, UnexpectedSection, UnexpectedDetail, code, http);
 
     private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http)
     {
