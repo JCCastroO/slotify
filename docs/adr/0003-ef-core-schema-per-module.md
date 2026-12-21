@@ -91,7 +91,16 @@ compatibility must be verified by the developer and pinned in
 - `AddDbContext` + `EnrichNpgsqlDbContext` works; the fallback was not needed.
 - An empty initial migration still creates the `booking` schema (EF creates it with the
   history table), so no manual `EnsureSchema` is needed.
-- Startup migration runs before hosted services start, so migration spans are not exported;
-  traces cover everything after startup. No dedicated EF Core OpenTelemetry package is used
-  (the available one is prerelease only); Npgsql spans come from the Aspire integration and
-  the `Microsoft.EntityFrameworkCore` meter is added in ServiceDefaults.
+- Startup migration runs before the host starts its hosted services, which is when the
+  OpenTelemetry providers are normally built. The Api therefore calls
+  `StartOpenTelemetry()` (ServiceDefaults) right before `MigrateBookingModuleAsync()` in
+  Development, so migration spans are traced and exported. Verified against a standalone
+  Aspire dashboard: the migration's Npgsql spans (history lookup, `DO $EF$`, `LOCK TABLE`,
+  `INSERT INTO booking."__EFMigrationsHistory"`) arrived. Without the call they are lost
+  (covered by `StartupTelemetryTests`). `/health` stays filtered from tracing, so its
+  Npgsql child spans are dropped by parent-based sampling; no HTTP endpoint touches the
+  database yet. No dedicated EF Core OpenTelemetry package is used (the only one is
+  prerelease/beta); Npgsql spans and metrics come from the Aspire integration and the
+  `Microsoft.EntityFrameworkCore` meter is added in ServiceDefaults.
+- Startup fails loudly if the `slotify` connection string is missing in Development
+  (covered by `Development_startup_fails_when_the_slotify_connection_string_is_missing`).

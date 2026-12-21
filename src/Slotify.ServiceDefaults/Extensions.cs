@@ -79,6 +79,16 @@ public static class Extensions
         return builder;
     }
 
+    public static IServiceProvider StartOpenTelemetry(this IServiceProvider services)
+    {
+        // The providers are normally built when hosted services start. Build them early so
+        // work done before the host starts, like startup migrations, is traced and measured.
+        services.GetService<TracerProvider>();
+        services.GetService<MeterProvider>();
+
+        return services;
+    }
+
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
