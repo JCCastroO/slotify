@@ -77,6 +77,21 @@ If no proxy is configured, the forwarded headers are ignored, and a request carr
 
 The framework's automatic mode (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) trusts any sender, so the Api refuses to start when it is on. Aspire turns it on when it publishes a .NET project; the AppHost calls `DisableForwardedHeaders()` on the Api to prevent that. If you deploy the Api some other way, make sure this variable is not set to `true`.
 
+### Request limits on register and sign-in
+
+`POST /v1/identity/register` and `POST /v1/identity/sign-in` each have their own limit per client (the client address above), counted in fixed windows. Other endpoints, including `/health` and `/alive`, are never limited. Over the limit, the Api answers `429` with a ProblemDetails body (`code` `rate_limited`) and a `Retry-After` header in whole seconds (at least 1). The rejected request does not reach the handler, so no password is hashed or verified. Rejections count in `slotify.api.rate_limited_requests` (tagged by route only) and in `slotify.api.failed_results`.
+
+Section `RateLimiting`, with `Register` and `SignIn`, each with `PermitLimit` (1 to 10,000) and `Window` (1 second to 24 hours):
+
+| Route | Default |
+|-------|---------|
+| `Register` | 10 requests per `00:10:00` |
+| `SignIn` | 20 requests per `00:01:00` |
+
+With environment variables: `RateLimiting__Register__PermitLimit=10`, `RateLimiting__SignIn__Window=00:01:00`. An invalid value stops the Api at startup with a message naming the setting.
+
+**The limits are held in memory, so the Api must run as one instance** (with N instances the real limits are up to N times higher), and **a restart clears them**. People who share an address share a limit, which is why the defaults are generous. See [ADR 0007](docs/adr/0007-sign-in-abuse-protection.md).
+
 ## Build and test
 
 ```bash
