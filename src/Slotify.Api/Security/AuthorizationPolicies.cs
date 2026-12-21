@@ -5,6 +5,8 @@ namespace Slotify.Api.Security;
 
 internal static class AuthorizationPolicies
 {
+    public const string Authenticated = "authenticated";
+
     public const string Client = IdentityRoles.Client;
 
     public const string Professional = IdentityRoles.Professional;
@@ -14,10 +16,12 @@ internal static class AuthorizationPolicies
     public static IServiceCollection AddRolePolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
+            .AddPolicy(Authenticated, policy => policy.RequireAuthenticatedUser())
             .AddPolicy(Client, policy => policy.RequireRole(IdentityRoles.Client))
             .AddPolicy(Professional, policy => policy.RequireRole(IdentityRoles.Professional))
             .AddPolicy(Owner, policy => policy.RequireRole(IdentityRoles.Owner));
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+        services.AddSingleton<ProblemAuthorizationResultHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler>(provider => provider.GetRequiredService<ProblemAuthorizationResultHandler>());
         return services;
     }
 }

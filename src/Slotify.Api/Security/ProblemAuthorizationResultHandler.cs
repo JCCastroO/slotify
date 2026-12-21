@@ -25,14 +25,18 @@ internal sealed class ProblemAuthorizationResultHandler(ApiMetrics metrics) : IA
 
         if (authorizeResult.Challenged)
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
-            await WriteAsync(context, StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", "Authentication is required to access this resource.", UnauthorizedCode);
+            await ChallengeAsync(context);
         }
         else if (authorizeResult.Forbidden)
         {
             await WriteAsync(context, StatusCodes.Status403Forbidden, "Access is denied.", "15.5.4", "The current user is not allowed to perform this action.", ForbiddenCode);
         }
+    }
+
+    public async Task ChallengeAsync(HttpContext context)
+    {
+        context.Response.Headers.WWWAuthenticate = "Bearer";
+        await WriteAsync(context, StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", "Authentication is required to access this resource.", UnauthorizedCode);
     }
 
     private async Task WriteAsync(HttpContext context, int status, string title, string section, string detail, string code)

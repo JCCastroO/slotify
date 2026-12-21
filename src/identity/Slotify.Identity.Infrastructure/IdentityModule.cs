@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Slotify.Identity.Application;
+using Slotify.Identity.Contracts;
 using Slotify.Identity.Domain;
 using Slotify.Identity.Infrastructure.Persistence;
 
@@ -25,6 +26,8 @@ public static class IdentityModule
         builder.Services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateOnStart();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, CurrentUser>();
         builder.Services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 
         builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>, JwtBearerConfiguration>();

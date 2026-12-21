@@ -153,6 +153,8 @@ decision.
   `IAuthorizationMiddlewareResultHandler` in the Api. It writes ProblemDetails in the ADR 0004
   shape with the fixed codes `unauthorized` (401) and `forbidden` (403), and counts them in
   `slotify.api.failed_results`. The body never says why a token was rejected.
+- Endpoints that need only a signed-in user, with no particular role, declare the
+  `authenticated` policy.
 - Every `/v1/` endpoint declares either a policy or `AllowAnonymous`, checked by a test. A
   global fallback policy is not used: it would also turn unknown URLs into 401, and an existing
   test expects 404 for Swagger in Production.
