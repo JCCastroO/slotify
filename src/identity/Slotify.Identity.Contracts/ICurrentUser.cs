@@ -2,7 +2,7 @@ namespace Slotify.Identity.Contracts;
 
 public interface ICurrentUser
 {
-    Guid? Id { get; }
+    Guid? UserId { get; }
 
     IReadOnlyCollection<string> Roles { get; }
 }

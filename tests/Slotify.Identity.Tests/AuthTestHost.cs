@@ -33,12 +33,17 @@ internal static class AuthTestHost
         string audience = "slotify-api",
         TimeSpan? age = null,
         TimeSpan? lifetime = null,
-        bool signed = true)
+        bool signed = true,
+        string? subject = "",
+        bool includeSubject = true)
     {
         var issuedAt = DateTime.UtcNow - (age ?? TimeSpan.Zero);
         var descriptor = new SecurityTokenDescriptor
         {
-            Subject = new ClaimsIdentity([new Claim("sub", Guid.NewGuid().ToString()), .. roles.Select(role => new Claim("role", role))]),
+            Subject = new ClaimsIdentity([
+                .. includeSubject ? [new Claim("sub", string.IsNullOrEmpty(subject) ? Guid.NewGuid().ToString() : subject)] : Array.Empty<Claim>(),
+                .. roles.Select(role => new Claim("role", role)),
+            ]),
             Issuer = issuer,
             Audience = audience,
             IssuedAt = issuedAt,

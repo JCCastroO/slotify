@@ -11,10 +11,16 @@ internal static class IdentityMeEndpoint
     public static IEndpointRouteBuilder MapIdentityMe(this IEndpointRouteBuilder app)
     {
         app.MapGet("/v1/identity/me", async (ICurrentUser currentUser, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
-                currentUser.Id is { } id
-                    ? (await sender.Send(new GetCurrentUser(id), cancellationToken))
-                        .ToHttpResult(http, profile => TypedResults.Ok(new MeResponse(profile.Id, profile.Email, profile.Roles)))
-                    : TypedResults.Unauthorized())
+            {
+                if (currentUser.UserId is not { } id)
+                {
+                    await http.RequestServices.GetRequiredService<ProblemAuthorizationResultHandler>().ChallengeAsync(http);
+                    return Results.Empty;
+                }
+
+                return (await sender.Send(new GetCurrentUser(id), cancellationToken))
+                    .ToHttpResult(http, profile => TypedResults.Ok(new MeResponse(profile.Id, profile.Email, profile.Roles)));
+            })
             .WithName("IdentityMe")
             .RequireAuthorization(AuthorizationPolicies.Authenticated)
             .Produces<MeResponse>()

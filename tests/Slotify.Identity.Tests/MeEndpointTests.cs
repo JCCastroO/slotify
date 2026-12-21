@@ -67,7 +67,7 @@ public class MeEndpointTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Without_a_token_me_returns_401()
+    public async Task Without_a_token_me_returns_401_with_the_unauthorized_code_and_a_challenge()
     {
         await using var factory = await StartAsync();
         using var client = factory.CreateClient();
@@ -75,6 +75,33 @@ public class MeEndpointTests(PostgresFixture postgres)
         var response = await client.SendAsync(AuthTestHost.Get(Route, null));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).ToString());
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "not-a-guid")]
+    public async Task A_signed_token_without_a_usable_subject_returns_the_standard_401_and_is_counted(bool includeSubject, string subject)
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var measurements = AuthTestHost.ListenToFailedResults(factory);
+        var token = AuthTestHost.Token([IdentityRoles.Client], subject: subject, includeSubject: includeSubject);
+
+        var response = await client.SendAsync(AuthTestHost.Get(Route, token));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).ToString());
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("unauthorized", body.GetProperty("code").GetString());
+        Assert.Equal(401, body.GetProperty("status").GetInt32());
+        lock (measurements)
+        {
+            Assert.Equal([(401, "unauthorized")], measurements);
+        }
     }
 
     [Fact]
@@ -118,7 +145,7 @@ public class MeEndpointTests(PostgresFixture postgres)
 
         var current = scope.ServiceProvider.GetRequiredService<ICurrentUser>();
 
-        Assert.Null(current.Id);
+        Assert.Null(current.UserId);
         Assert.Empty(current.Roles);
     }
 }

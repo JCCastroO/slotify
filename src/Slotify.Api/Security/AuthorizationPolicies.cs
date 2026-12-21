@@ -20,7 +20,8 @@ internal static class AuthorizationPolicies
             .AddPolicy(Client, policy => policy.RequireRole(IdentityRoles.Client))
             .AddPolicy(Professional, policy => policy.RequireRole(IdentityRoles.Professional))
             .AddPolicy(Owner, policy => policy.RequireRole(IdentityRoles.Owner));
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+        services.AddSingleton<ProblemAuthorizationResultHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler>(provider => provider.GetRequiredService<ProblemAuthorizationResultHandler>());
         return services;
     }
 }

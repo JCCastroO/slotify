@@ -7,7 +7,7 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
 {
     private const string SubjectClaimType = "sub";
 
-    public Guid? Id
+    public Guid? UserId
     {
         get
         {
