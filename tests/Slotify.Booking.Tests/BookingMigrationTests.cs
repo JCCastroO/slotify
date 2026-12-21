@@ -17,6 +17,8 @@ public class BookingMigrationTests(PostgresFixture postgres)
         Assert.Equal(1L, await Scalar(connectionString,
             "SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'booking'"));
         Assert.Equal(1L, await Scalar(connectionString,
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'booking' AND table_name = '__EFMigrationsHistory'"));
+        Assert.Equal(1L, await Scalar(connectionString,
             "SELECT count(*) FROM booking.\"__EFMigrationsHistory\" WHERE \"MigrationId\" LIKE '%_InitialCreate'"));
         Assert.Equal(0L, await Scalar(connectionString,
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"));
