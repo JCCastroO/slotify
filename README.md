@@ -52,6 +52,6 @@ dotnet build
 dotnet test
 ```
 
-The integration tests in `tests/Slotify.Booking.Tests` use Testcontainers to start a throwaway PostgreSQL container (`postgres:17`), so a container runtime must be running when you run `dotnet test`. They do not need the AppHost or `aspire run`, and they do not touch the `slotify-postgres-data` volume. The container is removed when the tests finish. Without a running container runtime, those tests fail at startup.
+The integration tests in the module test projects (`tests/Slotify.<Module>.Tests`) use Testcontainers to start a throwaway PostgreSQL container (`postgres:17`), so a container runtime must be running when you run `dotnet test`. They do not need the AppHost or `aspire run`, and they do not touch the `slotify-postgres-data` volume. The container is removed when the tests finish. Without a running container runtime, those tests fail at startup.
 
 Testcontainers detects Docker automatically. Podman is not verified for the tests.

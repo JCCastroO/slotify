@@ -1,9 +1,17 @@
 using Slotify.Booking.Infrastructure;
+using Slotify.Catalog.Infrastructure;
+using Slotify.Identity.Infrastructure;
+using Slotify.Notifications.Infrastructure;
+using Slotify.Payments.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddBookingModule();
+builder.AddCatalogModule();
+builder.AddPaymentsModule();
+builder.AddNotificationsModule();
+builder.AddIdentityModule();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -15,6 +23,10 @@ if (app.Environment.IsDevelopment())
 {
     app.Services.StartOpenTelemetry();
     await app.Services.MigrateBookingModuleAsync();
+    await app.Services.MigrateCatalogModuleAsync();
+    await app.Services.MigratePaymentsModuleAsync();
+    await app.Services.MigrateNotificationsModuleAsync();
+    await app.Services.MigrateIdentityModuleAsync();
 }
 
 app.MapDefaultEndpoints();

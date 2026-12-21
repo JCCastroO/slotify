@@ -85,14 +85,27 @@ public class PackageReferenceTests
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
-    [Fact]
-    public void Booking_infrastructure_does_reference_ef_core_and_npgsql()
+    [Theory]
+    [MemberData(nameof(Modules.ModuleNames), MemberType = typeof(Modules))]
+    public void Every_module_infrastructure_references_ef_core_and_npgsql(string module)
     {
-        var packages = SolutionFiles.SourcePackageReferences()["Slotify.Booking.Infrastructure"];
+        var packages = SolutionFiles.SourcePackageReferences()[Modules.ProjectName(module, "Infrastructure")];
 
         Assert.Contains("Microsoft.EntityFrameworkCore", packages);
         Assert.Contains("Npgsql.EntityFrameworkCore.PostgreSQL", packages);
         Assert.Contains("Aspire.Npgsql.EntityFrameworkCore.PostgreSQL", packages);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules.ModuleNames), MemberType = typeof(Modules))]
+    public void No_module_infrastructure_references_another_modules_projects_except_contracts(string module)
+    {
+        var references = SolutionFiles.ModuleProjectReferences()[Modules.ProjectName(module, "Infrastructure")]
+            .Select(ProjectReferenceRules.ProjectNameOf)
+            .Select(ProjectReferenceRules.ParseModuleProject)
+            .OfType<(string Module, string Layer)>();
+
+        Assert.All(references, reference => Assert.True(reference.Module == module || reference.Layer == "Contracts"));
     }
 
     [Theory]

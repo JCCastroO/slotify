@@ -104,3 +104,15 @@ compatibility must be verified by the developer and pinned in
   `Microsoft.EntityFrameworkCore` meter is added in ServiceDefaults.
 - Startup fails loudly if the `slotify` connection string is missing in Development
   (covered by `Development_startup_fails_when_the_slotify_connection_string_is_missing`).
+
+## Applied to the other modules (2026-12-21, issue #9)
+
+- `catalog`, `payments`, `notifications` and `identity` follow the same shape as Booking: an
+  internal `<Module>DbContext`, a design-time factory, an options extension and an empty
+  `InitialCreate` migration in the module's Infrastructure project, wired through
+  `Add<Module>Module()` and `Migrate<Module>ModuleAsync()` in the Api.
+- These Infrastructure projects reference no other project yet. Only Booking pulls in its
+  Application project (for MediatR); Divino.OperationResult and MediatR are added to a module
+  when it uses them.
+- Each module test project has its own copy of `ApiFactory` and `PostgresFixture` (point 7).
+  `BookingMigrationTests` also asserts that all five history tables exist and `public` stays empty.

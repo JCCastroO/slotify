@@ -24,6 +24,23 @@ public class BookingMigrationTests(PostgresFixture postgres)
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"));
     }
 
+    [Fact]
+    public async Task Development_startup_migrates_all_five_modules_and_leaves_public_empty()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using var factory = ApiFactory.Create(Environments.Development, connectionString);
+        using var client = factory.CreateClient();
+
+        foreach (var schema in new[] { "booking", "catalog", "payments", "notifications", "identity" })
+        {
+            Assert.Equal(1L, await Scalar(connectionString,
+                $"SELECT count(*) FROM information_schema.tables WHERE table_schema = '{schema}' AND table_name = '__EFMigrationsHistory'"));
+        }
+
+        Assert.Equal(0L, await Scalar(connectionString,
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"));
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]

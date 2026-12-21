@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\catalog\Slotify.Catalog.Infrastructure\Slotify.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\identity\Slotify.Identity.Infrastructure\Slotify.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\notifications\Slotify.Notifications.Infrastructure\Slotify.Notifications.Infrastructure.csproj" />
+    <ProjectReference Include="..\payments\Slotify.Payments.Infrastructure\Slotify.Payments.Infrastructure.csproj" />
     <ProjectReference Include="..\booking\Slotify.Booking.Infrastructure\Slotify.Booking.Infrastructure.csproj" />
     <ProjectReference Include="..\Slotify.ServiceDefaults\Slotify.ServiceDefaults.csproj" />
   </ItemGroup>
