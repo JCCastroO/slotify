@@ -74,6 +74,7 @@ app.MapIdentitySignIn();
 app.MapIdentityMe();
 app.MapIdentityOwnRole();
 app.MapCatalogRegisterBusiness();
+app.MapCatalogGetBusiness();
 
 app.Run();
 
