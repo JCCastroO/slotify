@@ -52,6 +52,7 @@ app.UseHttpsRedirection();
 
 app.MapBookingPing();
 app.MapIdentityRegister();
+app.MapIdentitySignIn();
 
 app.Run();
 

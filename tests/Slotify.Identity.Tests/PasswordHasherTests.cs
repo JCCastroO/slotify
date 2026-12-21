@@ -38,4 +38,41 @@ public class PasswordHasherTests
 
         Assert.NotEqual(hasher.Hash(Password), hasher.Hash(Password));
     }
+
+    [Fact]
+    public void Verify_accepts_the_right_password_and_rejects_a_wrong_one()
+    {
+        var hasher = new PasswordHasher();
+        var hash = hasher.Hash(Password);
+
+        Assert.True(hasher.Verify(hash, Password));
+        Assert.False(hasher.Verify(hash, Password + "x"));
+        Assert.False(hasher.Verify("not-a-valid-hash", Password));
+    }
+
+    [Fact]
+    public void Verify_treats_a_hash_that_needs_rehashing_as_success()
+    {
+        var old = new PasswordHasher<object>(Microsoft.Extensions.Options.Options.Create(new PasswordHasherOptions { IterationCount = 10_000 }))
+            .HashPassword(new object(), Password);
+        Assert.Equal(
+            PasswordVerificationResult.SuccessRehashNeeded,
+            new PasswordHasher<object>(Microsoft.Extensions.Options.Options.Create(new PasswordHasherOptions { IterationCount = 210_000 }))
+                .VerifyHashedPassword(new object(), old, Password));
+
+        Assert.True(new PasswordHasher().Verify(old, Password));
+    }
+
+    [Fact]
+    public void Dummy_hash_is_created_once_with_the_same_parameters_as_real_hashes()
+    {
+        var hasher = new PasswordHasher();
+
+        Assert.Same(hasher.DummyHash, hasher.DummyHash);
+        var dummy = Convert.FromBase64String(hasher.DummyHash);
+        var real = Convert.FromBase64String(hasher.Hash(Password));
+        Assert.Equal(real.Length, dummy.Length);
+        Assert.Equal(real[..13], dummy[..13]);
+        Assert.False(hasher.Verify(hasher.DummyHash, Password));
+    }
 }

@@ -67,6 +67,33 @@ public class ResultProblemDetailsTests
     }
 
     [Fact]
+    public async Task Unauthorized_category_maps_to_401_with_a_bearer_challenge_and_the_error_message()
+    {
+        var logs = new CapturingLoggerProvider();
+        await using var factory = FactoryReturning(WithCode("The email or password is incorrect.", "identity.unauthorized.invalid_credentials"), logs);
+        using var client = factory.CreateClient();
+        var measurements = Listen(factory);
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(["Bearer"], response.Headers.WwwAuthenticate.Select(header => header.ToString()));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(401, body.GetProperty("status").GetInt32());
+        Assert.Equal("Authentication failed.", body.GetProperty("title").GetString());
+        Assert.Equal(Rfc + "15.5.2", body.GetProperty("type").GetString());
+        Assert.Equal("The email or password is incorrect.", body.GetProperty("detail").GetString());
+        Assert.Equal("identity.unauthorized.invalid_credentials", body.GetProperty("code").GetString());
+        Assert.False(body.TryGetProperty("errors", out _));
+        Assert.DoesNotContain(logs.Entries, entry => entry.Level >= LogLevel.Warning && entry.Message.Contains("identity."));
+        lock (measurements)
+        {
+            Assert.Equal([(1L, 401, "identity.unauthorized.invalid_credentials")], measurements);
+        }
+    }
+
+    [Fact]
     public async Task Unexpected_category_never_exposes_the_exception_message()
     {
         await using var factory = ApiFactory.Create(Environments.Production);
@@ -103,6 +130,7 @@ public class ResultProblemDetailsTests
         WithCode("secret", "garbage"),
         WithCode("secret", "booking.conflict.User Input!"),
         WithCode("secret", "booking.teapot.name"),
+        WithCode("secret", "booking.unauthorised.name"),
         WithCode("secret", "other.conflict.name"),
         WithCode("secret", 42),
     ];

@@ -195,6 +195,10 @@ public class RegisterUserHandlerTests
     {
         public List<string> Hashed { get; } = [];
 
+        public string DummyHash => "dummy";
+
+        public bool Verify(string passwordHash, string password) => passwordHash == "hashed:" + password;
+
         public string Hash(string password)
         {
             Hashed.Add(password);
