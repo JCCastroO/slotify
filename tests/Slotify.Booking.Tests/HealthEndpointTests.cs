@@ -1,18 +1,17 @@
 using System.Net;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Slotify.Booking.Tests;
 
-public class HealthEndpointTests
+[Collection(PostgresCollection.Name)]
+public class HealthEndpointTests(PostgresFixture postgres)
 {
     [Theory]
     [InlineData("/health")]
     [InlineData("/alive")]
     public async Task Health_endpoints_return_ok_in_development(string path)
     {
-        await using var factory = CreateFactory(Environments.Development);
+        await using var factory = ApiFactory.Create(Environments.Development, await postgres.CreateDatabaseAsync());
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(path);
@@ -26,14 +25,11 @@ public class HealthEndpointTests
     [InlineData("/health", "Staging")]
     public async Task Health_endpoints_are_not_exposed_outside_development(string path, string environment = "Production")
     {
-        await using var factory = CreateFactory(environment);
+        await using var factory = ApiFactory.Create(environment);
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-
-    private static WebApplicationFactory<Program> CreateFactory(string environment) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseEnvironment(environment));
 }

@@ -57,7 +57,8 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    .AddMeter("Microsoft.EntityFrameworkCore");
             })
             .WithTracing(tracing =>
             {
@@ -76,6 +77,16 @@ public static class Extensions
         builder.AddOpenTelemetryExporters();
 
         return builder;
+    }
+
+    public static IServiceProvider StartOpenTelemetry(this IServiceProvider services)
+    {
+        // The providers are normally built when hosted services start. Build them early so
+        // work done before the host starts, like startup migrations, is traced and measured.
+        services.GetService<TracerProvider>();
+        services.GetService<MeterProvider>();
+
+        return services;
     }
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
