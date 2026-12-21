@@ -139,6 +139,50 @@ public class PackageReferenceTests
         Assert.False(PackageReferenceRules.IsDataAccessPackage("MediatR"));
     }
 
+    [Fact]
+    public void Only_identity_infrastructure_references_jwt_and_identity_model_packages()
+    {
+        var violations = PackageReferenceRules.TokenPackageViolations(SolutionFiles.SourcePackageReferences());
+
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void Identity_infrastructure_does_reference_the_jwt_bearer_package()
+    {
+        Assert.Contains(
+            "Microsoft.AspNetCore.Authentication.JwtBearer",
+            SolutionFiles.SourcePackageReferences()["Slotify.Identity.Infrastructure"]);
+    }
+
+    [Theory]
+    [InlineData("Slotify.Api", "Microsoft.AspNetCore.Authentication.JwtBearer")]
+    [InlineData("Slotify.Identity.Application", "Microsoft.IdentityModel.JsonWebTokens")]
+    [InlineData("Slotify.Identity.Domain", "System.IdentityModel.Tokens.Jwt")]
+    [InlineData("Slotify.Booking.Infrastructure", "Microsoft.IdentityModel.Tokens")]
+    [InlineData("Slotify.ServiceDefaults", "Microsoft.AspNetCore.Authentication.JwtBearer")]
+    public void Other_projects_referencing_jwt_or_identity_model_packages_are_violations(string project, string package)
+    {
+        var violations = PackageReferenceRules.TokenPackageViolations(Check(project, package));
+
+        Assert.Single(violations);
+        Assert.Contains(project, violations[0]);
+    }
+
+    [Fact]
+    public void Identity_infrastructure_referencing_jwt_packages_is_not_a_violation()
+    {
+        Assert.Empty(PackageReferenceRules.TokenPackageViolations(
+            Check("Slotify.Identity.Infrastructure", "Microsoft.AspNetCore.Authentication.JwtBearer")));
+    }
+
+    [Fact]
+    public void Unrelated_packages_are_not_token_packages()
+    {
+        Assert.False(PackageReferenceRules.IsTokenPackage("Aspire.Hosting.PostgreSQL"));
+        Assert.False(PackageReferenceRules.IsTokenPackage("Microsoft.AspNetCore.Mvc.Testing"));
+    }
+
     private static Dictionary<string, IReadOnlyCollection<string>> Check(string project, string package = PackageReferenceRules.OperationResult) =>
         new() { [project] = [package] };
 }

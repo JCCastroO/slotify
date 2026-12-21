@@ -220,3 +220,8 @@ decision.
   raise it is an open decision for the human.
 - `VerifyHashedPassword` returns `Success` (not `SuccessRehashNeeded`) for 210,000, because the
   framework only asks for a rehash when the stored count is lower than the configured one.
+
+## Verification notes (task #35, 2026-12-21)
+
+- `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.16 exists: `dotnet restore` resolved it from nuget.org, with `Microsoft.IdentityModel.*` 8.19.2. The fallback 10.0.15 is not needed.
+- That restore also reported a high-severity advisory (GHSA-jhxf-6qff-p2jg, patched in 10.0.16) for the transitive `Microsoft.Bcl.Cryptography` 10.0.2. `Slotify.Identity.Infrastructure` therefore references `Microsoft.Bcl.Cryptography` 10.0.16 directly, to raise the transitive version. This package is not in section 10 and is added only for that reason; it can be removed when JwtBearer pulls a patched version.

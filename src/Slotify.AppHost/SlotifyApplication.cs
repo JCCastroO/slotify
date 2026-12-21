@@ -9,6 +9,10 @@ public static class SlotifyApplication
     public const string ApiName = "api";
     public const string PostgresVolumeName = "slotify-postgres-data";
 
+    public const string JwtSigningKeyParameterName = "jwt-signing-key";
+    public const string JwtSigningKeySetting = "Identity__Jwt__SigningKey";
+    public const int JwtSigningKeyLength = 64;
+
     public const string DefaultApiProjectPath = "../Slotify.Api/Slotify.Api.csproj";
 
     public static IResourceBuilder<DotnetProjectResource> AddSlotify(
@@ -20,7 +24,14 @@ public static class SlotifyApplication
 
         var database = postgres.AddDatabase(DatabaseName);
 
+        var jwtSigningKey = builder.AddParameter(
+            JwtSigningKeyParameterName,
+            new GenerateParameterDefault { MinLength = JwtSigningKeyLength, Special = false },
+            secret: true,
+            persist: true);
+
         return builder.AddDotnetProject(ApiName, apiProjectPath)
+            .WithEnvironment(JwtSigningKeySetting, jwtSigningKey)
             .WithReference(database)
             .WaitFor(database)
             .WithExternalHttpEndpoints()

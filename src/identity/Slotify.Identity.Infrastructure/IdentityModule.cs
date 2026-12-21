@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Slotify.Identity.Application;
 using Slotify.Identity.Domain;
 using Slotify.Identity.Infrastructure.Persistence;
@@ -16,6 +18,13 @@ public static class IdentityModule
     {
         builder.Services.AddIdentityApplication();
         builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+        builder.Services.AddOptions<JwtOptions>()
+            .BindConfiguration(JwtOptions.SectionName)
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
 
         builder.Services.AddDbContext<IdentityDbContext>((services, options) =>
             options.UseIdentityNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));

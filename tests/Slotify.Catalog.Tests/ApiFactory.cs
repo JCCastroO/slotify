@@ -5,10 +5,13 @@ namespace Slotify.Catalog.Tests;
 
 internal static class ApiFactory
 {
+    private const string TestSigningKey = "test-only-signing-key-not-for-production-0123456789";
+
     public static WebApplicationFactory<Program> Create(string environment, string? connectionString = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
             if (connectionString is not null)
             {
                 builder.UseSetting("ConnectionStrings:slotify", connectionString);

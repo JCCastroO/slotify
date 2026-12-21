@@ -45,6 +45,20 @@ PostgreSQL only reads the password when it first initializes the data volume, so
 
 Removing the volume destroys all local database data. If you remove only the volume, a new container starts empty with the same password. If you remove only the secret, the old volume rejects the new password, so always do both.
 
+### Signing key for access tokens
+
+The Api signs access tokens (HS256) with `Identity:Jwt:SigningKey`. It has no default and is never committed. The Api refuses to start, in every environment, when the key is missing or shorter than 32 bytes (UTF-8), or when `Identity:Jwt:AccessTokenLifetime` is outside 1 minute to 24 hours. The error never shows the key.
+
+- Under the AppHost the key is the secret parameter `jwt-signing-key`. Aspire generates it (64 characters) on first run and keeps it in the AppHost user secrets (next to `Parameters:postgres-password`), then passes it to the Api as `Identity__Jwt__SigningKey`. Deleting that entry makes a new key, which invalidates every issued token.
+- To run the Api alone (`dotnet run --project src/Slotify.Api`), set the key in the Api user secrets (the Api has its own `UserSecretsId`). Use any random text of at least 32 bytes:
+
+```bash
+dotnet user-secrets set "Identity:Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/Slotify.Api
+```
+
+- Other settings, all optional: `Identity:Jwt:Issuer` (default `slotify`), `Identity:Jwt:Audience` (default `slotify-api`), `Identity:Jwt:AccessTokenLifetime` (default `01:00:00`).
+- Every test project that starts the Api sets a test-only key in its `ApiFactory`.
+
 ## Build and test
 
 ```bash

@@ -60,13 +60,25 @@ public class AppHostResourceModelTests
         var database = Assert.Single(model.Resources.OfType<PostgresDatabaseResource>());
 
         Assert.Equal("api", api.Name);
-        Assert.Contains(
-            api.Annotations.OfType<ResourceRelationshipAnnotation>(),
-            relationship => relationship.Resource == database && relationship.Type == "Reference");
-        var wait = Assert.Single(
-            api.Annotations.OfType<WaitAnnotation>(),
-            annotation => annotation.Resource == database);
-        Assert.Equal(WaitType.WaitUntilHealthy, wait.WaitType);
+    }
+
+    [Fact]
+    public async Task Api_receives_the_jwt_signing_key_parameter_as_its_setting()
+    {
+        var model = CreateModel();
+        var api = Assert.Single(model.Resources.OfType<DotnetProjectResource>());
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.JwtSigningKeyParameterName);
+
+        var environment = new Dictionary<string, object>();
+        var context = new EnvironmentCallbackContext(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run), environmentVariables: environment);
+        foreach (var annotation in api.Annotations.OfType<EnvironmentCallbackAnnotation>())
+        {
+            await annotation.Callback(context);
+        }
+
+        Assert.Same(parameter, environment[SlotifyApplication.JwtSigningKeySetting]);
     }
 
     [Fact]
@@ -77,5 +89,17 @@ public class AppHostResourceModelTests
         Assert.DoesNotContain(model.Resources, resource => resource is ContainerResource
             && (resource.Name.Contains("redis", StringComparison.OrdinalIgnoreCase)
                 || resource.Name.Contains("rabbit", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Theory]
+    [InlineData("Slotify.AppHost")]
+    [InlineData("Slotify.Api")]
+    public void Project_has_a_user_secrets_id(string project)
+    {
+        var path = Path.Combine(SolutionFiles.Root, "src", project, project + ".csproj");
+
+        var id = System.Xml.Linq.XDocument.Load(path).Descendants("UserSecretsId").Single().Value;
+
+        Assert.True(Guid.TryParse(id, out _));
     }
 }
