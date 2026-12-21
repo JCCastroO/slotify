@@ -34,6 +34,7 @@ public static class SlotifyApplication
             .WithEnvironment(JwtSigningKeySetting, jwtSigningKey)
             .WithReference(database)
             .WaitFor(database)
+            .DisableForwardedHeaders()
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/health")
             .WithUrlForEndpoint("https", url =>

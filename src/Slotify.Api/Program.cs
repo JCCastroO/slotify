@@ -1,6 +1,7 @@
 using Microsoft.OpenApi;
 using Slotify.Api.Endpoints;
 using Slotify.Api.Errors;
+using Slotify.Api.Networking;
 using Slotify.Booking.Infrastructure;
 using Slotify.Catalog.Infrastructure;
 using Slotify.Identity.Infrastructure;
@@ -30,6 +31,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
+builder.Services.AddTrustedProxies();
 
 var app = builder.Build();
 
@@ -42,6 +44,8 @@ if (app.Environment.IsDevelopment())
     await app.Services.MigrateNotificationsModuleAsync();
     await app.Services.MigrateIdentityModuleAsync();
 }
+
+app.UseTrustedProxies();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

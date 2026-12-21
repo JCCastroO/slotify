@@ -59,6 +59,24 @@ dotnet user-secrets set "Identity:Jwt:SigningKey" "$(openssl rand -base64 48)" -
 - Other settings, all optional: `Identity:Jwt:Issuer` (default `slotify`), `Identity:Jwt:Audience` (default `slotify-api`), `Identity:Jwt:AccessTokenLifetime` (default `01:00:00`).
 - Every test project that starts the Api sets a test-only key in its `ApiFactory`.
 
+### Trusted proxies and the client address
+
+Per-client limits need the caller's address. The Api uses the connection's remote address: an IPv4-mapped IPv6 address counts as IPv4, an IPv6 address is reduced to its /64 network, and a missing address uses one shared key.
+
+Behind a reverse proxy or load balancer, the remote address is the proxy's. To see the real client, tell the Api which proxies to trust, in the `TrustedProxies` section:
+
+- `TrustedProxies:Addresses`: proxy IP addresses, for example `10.0.0.5`.
+- `TrustedProxies:Networks`: proxy networks in CIDR notation, for example `10.0.0.0/8`.
+- `TrustedProxies:ForwardLimit`: how many proxies in a chain are read from the right of `X-Forwarded-For` (default `1`, from `1` to `5`).
+
+With environment variables (the AppHost or a container): `TrustedProxies__Addresses__0=10.0.0.5`, `TrustedProxies__Networks__0=10.0.0.0/8`, `TrustedProxies__ForwardLimit=1`.
+
+`X-Forwarded-For` and `X-Forwarded-Proto` are accepted only from those sources. Loopback is not trusted unless you list it. The Api stops at startup, with a message naming the entry, when an address or network is invalid or blank, has a scope id (`%eth0`), covers every address (`0.0.0.0/0`, `::/0`, `::ffff:0:0/96`), or when `ForwardLimit` is out of range. Set `ForwardLimit` to the number of proxies you have in a row, and no higher.
+
+If no proxy is configured, the forwarded headers are ignored, and a request carrying `X-Forwarded-For` logs one warning per process (without any address). Behind a proxy that is not configured, every user looks like the proxy's single address. They would share one limit, so real users are harmed, but nobody can forge their address. Configure the proxies before exposing the Api.
+
+The framework's automatic mode (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) trusts any sender, so the Api refuses to start when it is on. Aspire turns it on when it publishes a .NET project; the AppHost calls `DisableForwardedHeaders()` on the Api to prevent that. If you deploy the Api some other way, make sure this variable is not set to `true`.
+
 ## Build and test
 
 ```bash
