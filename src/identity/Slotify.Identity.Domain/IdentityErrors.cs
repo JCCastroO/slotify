@@ -22,4 +22,7 @@ public static class IdentityErrors
 
     public static IdentityException RoleAlreadyHeld { get; } =
         new("identity.conflict.role_already_held", "The user already holds this role.");
+
+    public static IdentityException RegistrationInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("identity.validation.registration_invalid", "The registration request is not valid.", fieldErrors);
 }

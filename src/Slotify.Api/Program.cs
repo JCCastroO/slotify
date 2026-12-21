@@ -50,6 +50,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.MapBookingPing();
+app.MapIdentityRegister();
 
 app.Run();
 

@@ -14,6 +14,9 @@ public static class IdentityModule
 
     public static IHostApplicationBuilder AddIdentityModule(this IHostApplicationBuilder builder)
     {
+        builder.Services.AddIdentityApplication();
+        builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+
         builder.Services.AddDbContext<IdentityDbContext>((services, options) =>
             options.UseIdentityNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<IdentityDbContext>();

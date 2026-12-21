@@ -14,7 +14,10 @@ public static class ResultHttpExtensions
     }
 
     public static IResult ToHttpResult<T>(this Result<T> result, HttpContext http) =>
+        result.ToHttpResult(http, value => TypedResults.Ok(value));
+
+    public static IResult ToHttpResult<T>(this Result<T> result, HttpContext http, Func<T, IResult> onSuccess) =>
         result.TryGetValue(out var value)
-            ? TypedResults.Ok(value)
+            ? onSuccess(value)
             : http.RequestServices.GetRequiredService<ResultProblemMapper>().Map(result.Exception, http);
 }

@@ -207,3 +207,14 @@ decision.
   match section 3 or say how Identity changes.
 - Architecture tests must enforce: JWT and IdentityModel packages only in
   `Identity.Infrastructure`. Module boundaries and the EF Core rule are already enforced.
+
+## Verification notes (task #34, 2026-12-21)
+
+- Hash format checked by decoding a hash made by `PasswordHasher<TUser>` on net10.0 (test
+  `PasswordHasherTests`): marker byte `0x01`, PRF `2` (HMAC-SHA512), iteration count 210,000, salt
+  16 bytes (128 bits), subkey 32 bytes (256 bits), 61 bytes in total. This confirms the V3 algorithm
+  stated in section 4.
+- 210,000 iterations matches the OWASP Password Storage Cheat Sheet figure for PBKDF2-HMAC-SHA512 as
+  known to the developer. It could not be re-checked online in this session; confirm before merging.
+- `VerifyHashedPassword` returns `Success` (not `SuccessRehashNeeded`) for 210,000, because the
+  framework only asks for a rehash when the stored count is lower than the configured one.
