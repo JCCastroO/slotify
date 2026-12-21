@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Slotify.Catalog.Application;
+using Slotify.Catalog.Domain;
 using Slotify.Catalog.Infrastructure.Persistence;
 
 namespace Slotify.Catalog.Infrastructure;
@@ -12,9 +14,13 @@ public static class CatalogModule
 
     public static IHostApplicationBuilder AddCatalogModule(this IHostApplicationBuilder builder)
     {
+        TimeZoneSelfCheck.Run();
+
         builder.Services.AddDbContext<CatalogDbContext>((services, options) =>
             options.UseCatalogNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<CatalogDbContext>();
+        builder.Services.AddScoped<IBusinessRepository, BusinessRepository>();
+        builder.Services.AddScoped<ICatalogUnitOfWork>(services => services.GetRequiredService<CatalogDbContext>());
 
         return builder;
     }

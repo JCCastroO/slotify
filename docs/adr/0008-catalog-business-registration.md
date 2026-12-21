@@ -115,10 +115,11 @@ Facts known about .NET 10 time zones (to be verified on both OSes by T1, see "Ve
   `owner_id` index** is created.
 - The database decides uniqueness (ADR 0006 section 9). A pre-check in the handler is not
   needed.
-- To verify in T2 and record here: the schema the extension lands in (expected `public`, which is
-  database-wide; it adds types and functions, not tables, so the "no tables in `public`" test
-  still holds), and that the migration's `Down` does not drop an extension another module may
-  use later.
+- Verified in T2 (#55): the extension lands in schema `public` (database-wide; it adds types and
+  functions, not tables, so the "no tables in `public`" test still holds). A test asserts it.
+  EF generated `AlterDatabase().OldAnnotation("Npgsql:PostgresExtension:citext", ...)` in the
+  migration's `Down`, which would drop the extension; it was removed by hand, so `Down` only
+  drops the table and leaves `citext` for other modules.
 
 ### 6. Application (Catalog.Application)
 
