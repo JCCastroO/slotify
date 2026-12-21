@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,9 @@ public static class IdentityModule
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateOnStart();
         builder.Services.AddSingleton<IAccessTokenIssuer, AccessTokenIssuer>();
+
+        builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>, JwtBearerConfiguration>();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
         builder.Services.AddDbContext<IdentityDbContext>((services, options) =>
             options.UseIdentityNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));

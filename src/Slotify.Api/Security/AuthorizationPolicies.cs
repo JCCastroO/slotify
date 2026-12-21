@@ -1,0 +1,23 @@
+using Microsoft.AspNetCore.Authorization;
+using Slotify.Identity.Contracts;
+
+namespace Slotify.Api.Security;
+
+internal static class AuthorizationPolicies
+{
+    public const string Client = IdentityRoles.Client;
+
+    public const string Professional = IdentityRoles.Professional;
+
+    public const string Owner = IdentityRoles.Owner;
+
+    public static IServiceCollection AddRolePolicies(this IServiceCollection services)
+    {
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Client, policy => policy.RequireRole(IdentityRoles.Client))
+            .AddPolicy(Professional, policy => policy.RequireRole(IdentityRoles.Professional))
+            .AddPolicy(Owner, policy => policy.RequireRole(IdentityRoles.Owner));
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+        return services;
+    }
+}

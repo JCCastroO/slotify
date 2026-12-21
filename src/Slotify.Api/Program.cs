@@ -4,6 +4,7 @@ using Slotify.Api.Errors;
 using Slotify.Booking.Infrastructure;
 using Slotify.Catalog.Infrastructure;
 using Slotify.Identity.Infrastructure;
+using Slotify.Api.Security;
 using Slotify.Notifications.Infrastructure;
 using Slotify.Payments.Infrastructure;
 
@@ -24,6 +25,7 @@ builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiIn
     Description = "Booking API for local businesses, with protection against double booking.",
 }));
 builder.Services.AddResultProblemDetails();
+builder.Services.AddRolePolicies();
 
 var app = builder.Build();
 
@@ -49,6 +51,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapBookingPing();
 app.MapIdentityRegister();

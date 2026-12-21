@@ -13,6 +13,7 @@ internal static class IdentitySignInEndpoint
                 (await sender.Send(new SignIn(request?.Email, request?.Password), cancellationToken))
                     .ToHttpResult(http, signedIn => TypedResults.Ok(new SignInResponse(signedIn.Token.Value, "Bearer", signedIn.Token.ExpiresAt))))
             .WithName("IdentitySignIn")
+            .AllowAnonymous()
             .Produces<SignInResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
