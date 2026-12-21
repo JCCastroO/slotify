@@ -36,11 +36,29 @@ Facts checked locally on 2026-12-21, in the installed 10.0.16 reference pack and
 
 Unverified (no web access). The developer checks these and records the result here:
 
-- That the automatic mode above clears the known proxies, so it accepts `X-Forwarded-For` from
-  any sender, and the exact configuration key it reads.
-- That `ForwardedHeadersOptions` trusts loopback by default.
-- That the built-in limiters cannot use a `TimeProvider`, and that a rejected fixed-window lease
-  carries `RetryAfter`.
+- The built-in limiters cannot use a `TimeProvider`, and a rejected fixed-window lease carries
+  `RetryAfter`. Still unverified; it belongs to #40.
+
+Verified for #41 on 2026-12-21, with a throwaway console project on the installed 10.0.16 shared
+framework (`WebApplication.CreateBuilder` plus `TestServer`, not committed). The same behaviour is
+covered by the tests in `Slotify.Booking.Tests` (`TrustedProxiesTests`):
+
+- The automatic mode is read from the host configuration key `FORWARDEDHEADERS_ENABLED`, which is
+  what the environment variable `ASPNETCORE_FORWARDEDHEADERS_ENABLED` becomes after the
+  `ASPNETCORE_` prefix is removed. Only the text `true` (any case, no spaces) turns it on; `1`,
+  `yes` and ` true` do not. When on, `ForwardedHeadersOptions` has `ForwardedHeaders` set to
+  `XForwardedFor, XForwardedProto`, `ForwardLimit` 1, and empty `KnownProxies` and
+  `KnownIPNetworks`. A request from `203.0.113.9` with `X-Forwarded-For: 1.2.3.4` then had its
+  address replaced by `1.2.3.4`, so any sender is trusted.
+- With the mode off, `ForwardedHeadersOptions` has `ForwardedHeaders` set to `None`,
+  `KnownProxies` equal to `[::1]` and `KnownIPNetworks` equal to `[127.0.0.0/8]`: loopback is
+  trusted by default. With `X-Forwarded-For` enabled and nothing else configured, a request from
+  `127.0.0.1` was rewritten and one from `203.0.113.9` was not.
+- A sender written as IPv4-mapped IPv6 (`::ffff:10.0.0.1`) matches an IPv4 known proxy and an IPv4
+  known network. `IPNetwork.TryParse` accepts a non-canonical network (`10.0.0.5/8`) and returns
+  its base address (`10.0.0.0/8`), and accepts a scope id in an address (`fe80::1%1`). The Api
+  therefore normalizes entries and rejects scope ids and any network covering all addresses,
+  including `::ffff:0:0/96` and `::/16`.
 
 ## Decision
 

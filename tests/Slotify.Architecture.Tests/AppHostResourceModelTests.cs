@@ -108,6 +108,15 @@ public class AppHostResourceModelTests
     }
 
     [Fact]
+    public void Api_disables_the_automatic_forwarded_headers_mode()
+    {
+        var model = CreateModel();
+        var api = Assert.Single(model.Resources.OfType<DotnetProjectResource>());
+
+        Assert.Single(api.Annotations.OfType<DisableForwardedHeadersAnnotation>());
+    }
+
+    [Fact]
     public void Redis_and_rabbitmq_are_not_part_of_the_model()
     {
         var model = CreateModel();
