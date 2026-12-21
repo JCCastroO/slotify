@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Slotify.Api\Slotify.Api.csproj" />
+    <ProjectReference Include="..\..\src\catalog\Slotify.Catalog.Domain\Slotify.Catalog.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
