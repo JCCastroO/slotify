@@ -7,8 +7,33 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NetArchTest.Rules" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Slotify.Api\Slotify.Api.csproj" />
+    <ProjectReference Include="..\..\src\booking\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
+    <ProjectReference Include="..\..\src\booking\Slotify.Booking.Application\Slotify.Booking.Application.csproj" />
+    <ProjectReference Include="..\..\src\booking\Slotify.Booking.Infrastructure\Slotify.Booking.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\booking\Slotify.Booking.Contracts\Slotify.Booking.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\catalog\Slotify.Catalog.Domain\Slotify.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\src\catalog\Slotify.Catalog.Application\Slotify.Catalog.Application.csproj" />
+    <ProjectReference Include="..\..\src\catalog\Slotify.Catalog.Infrastructure\Slotify.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\catalog\Slotify.Catalog.Contracts\Slotify.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\identity\Slotify.Identity.Domain\Slotify.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\src\identity\Slotify.Identity.Application\Slotify.Identity.Application.csproj" />
+    <ProjectReference Include="..\..\src\identity\Slotify.Identity.Infrastructure\Slotify.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\identity\Slotify.Identity.Contracts\Slotify.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\notifications\Slotify.Notifications.Domain\Slotify.Notifications.Domain.csproj" />
+    <ProjectReference Include="..\..\src\notifications\Slotify.Notifications.Application\Slotify.Notifications.Application.csproj" />
+    <ProjectReference Include="..\..\src\notifications\Slotify.Notifications.Infrastructure\Slotify.Notifications.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\notifications\Slotify.Notifications.Contracts\Slotify.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\payments\Slotify.Payments.Domain\Slotify.Payments.Domain.csproj" />
+    <ProjectReference Include="..\..\src\payments\Slotify.Payments.Application\Slotify.Payments.Application.csproj" />
+    <ProjectReference Include="..\..\src\payments\Slotify.Payments.Infrastructure\Slotify.Payments.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\payments\Slotify.Payments.Contracts\Slotify.Payments.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
