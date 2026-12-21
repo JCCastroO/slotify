@@ -209,7 +209,7 @@ The section 3 rule (pre-check, then `TryFindSystemTimeZoneById`, `HasIanaId`, or
 `Slotify.Catalog.Tests` (42 tests for `BusinessName`, `BusinessTimeZone` and `Business`) cover the
 same inputs and more.
 
-- Windows: Windows 11 (10.0.26300). The script ran on the .NET 11.0.1 runtime; the unit tests on .NET 10.
+- Windows: Windows 11 (10.0.26300), .NET 10 (the script was pinned to net10.0; an earlier run on the .NET 11.0.1 runtime gave the same table). The unit tests also pass on .NET 10 on Windows.
 - Linux: `mcr.microsoft.com/dotnet/sdk:10.0` in Docker (Ubuntu 24.04, .NET 10.0.16, `tzdata` and ICU 74
   present). The same unit tests also passed there (42 of 42).
 

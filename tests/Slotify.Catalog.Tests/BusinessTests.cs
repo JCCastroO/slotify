@@ -63,6 +63,14 @@ public class BusinessTests
         Assert.Equal("ownerId", exception.ParamName);
     }
 
+    [Fact]
+    public void Register_reports_both_fields_for_a_name_with_a_lone_surrogate()
+    {
+        var error = AssertInvalid(Business.Register(Guid.NewGuid(), "a\uD800b", "-03:00"));
+
+        Assert.Equal(["name", "timeZone"], Fields(error).Keys.Order());
+    }
+
     private static CatalogException AssertInvalid(OperationResult.Result<Business> result)
     {
         Assert.False(result.IsSuccess);

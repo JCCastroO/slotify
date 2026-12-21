@@ -56,6 +56,21 @@ public class BusinessNameTests
         AssertInvalid(BusinessName.Create(new string('a', 101)));
     }
 
+    [Fact]
+    public void Create_rejects_invalid_utf16_without_throwing()
+    {
+        foreach (var input in new[] { "a\uD800b", "\uDC00", "a\uDC00\uD800b", "ab\uD800" })
+        {
+            AssertInvalid(BusinessName.Create(input));
+        }
+    }
+
+    [Fact]
+    public void Create_accepts_a_valid_surrogate_pair()
+    {
+        Assert.Equal("Caf\uD83D\uDE00", Valid("Caf\uD83D\uDE00").Value);
+    }
+
     private static BusinessName Valid(string input)
     {
         Assert.True(BusinessName.Create(input).TryGetValue(out var name));

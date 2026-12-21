@@ -13,8 +13,14 @@ public sealed record BusinessName
 
     public static Result<BusinessName> Create(string? input)
     {
-        var value = input?.Trim().Normalize(NormalizationForm.FormC);
-        if (string.IsNullOrEmpty(value) || value.Length > MaxLength || value.Any(char.IsControl))
+        var trimmed = input?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || !IsWellFormedUtf16(trimmed))
+        {
+            return Result.Error<BusinessName>(CatalogErrors.BusinessNameInvalid);
+        }
+
+        var value = trimmed.Normalize(NormalizationForm.FormC);
+        if (value.Length > MaxLength || value.Any(char.IsControl))
         {
             return Result.Error<BusinessName>(CatalogErrors.BusinessNameInvalid);
         }
@@ -23,4 +29,21 @@ public sealed record BusinessName
     }
 
     public override string ToString() => Value;
+
+    private static bool IsWellFormedUtf16(string value)
+    {
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(value[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

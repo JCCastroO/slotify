@@ -17,7 +17,7 @@ public sealed record BusinessTimeZone
 
     public override string ToString() => Value;
 
-    public static bool IsValid(string? input) =>
+    private static bool IsValid(string? input) =>
         PassesPreCheck(input)
         && TimeZoneInfo.TryFindSystemTimeZoneById(input!, out var zone)
         && zone.HasIanaId
