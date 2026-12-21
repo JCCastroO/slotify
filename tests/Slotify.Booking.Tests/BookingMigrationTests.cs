@@ -50,7 +50,7 @@ public class BookingMigrationTests(PostgresFixture postgres)
         await using var factory = ApiFactory.Create(environment, connectionString);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/weatherforecast");
+        var response = await client.GetAsync("/v1/booking/ping");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0L, await Scalar(connectionString,
