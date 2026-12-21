@@ -11,6 +11,11 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    await app.Services.MigrateBookingModuleAsync();
+}
+
 app.MapDefaultEndpoints();
 
 // Configure the HTTP request pipeline.
