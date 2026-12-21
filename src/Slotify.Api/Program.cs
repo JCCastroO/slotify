@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Slotify.Api.Endpoints;
 using Slotify.Api.Errors;
 using Slotify.Booking.Infrastructure;
@@ -15,9 +16,13 @@ builder.AddPaymentsModule();
 builder.AddNotificationsModule();
 builder.AddIdentityModule();
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+{
+    Title = "Slotify API",
+    Version = "v1",
+    Description = "Booking API for local businesses, with protection against double booking.",
+}));
 builder.Services.AddResultProblemDetails();
 
 var app = builder.Build();
@@ -36,10 +41,10 @@ app.UseExceptionHandler();
 
 app.MapDefaultEndpoints();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "Slotify API v1"));
 }
 
 app.UseHttpsRedirection();

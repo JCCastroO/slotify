@@ -24,6 +24,11 @@ public static class SlotifyApplication
             .WithReference(database)
             .WaitFor(database)
             .WithExternalHttpEndpoints()
-            .WithHttpHealthCheck("/health");
+            .WithHttpHealthCheck("/health")
+            .WithUrlForEndpoint("https", url =>
+            {
+                url.Url = "/swagger";
+                url.DisplayText = "Swagger UI";
+            });
     }
 }
