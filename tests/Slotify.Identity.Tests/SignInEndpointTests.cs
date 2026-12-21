@@ -167,14 +167,14 @@ public class SignInEndpointTests(PostgresFixture postgres)
         var document = JsonSerializer.Deserialize<JsonElement>(await client.GetStringAsync("/swagger/v1/swagger.json"));
 
         var responses = document.GetProperty("paths").GetProperty(Route).GetProperty("post").GetProperty("responses");
-        foreach (var status in new[] { "200", "400", "401" })
+        foreach (var status in new[] { "200", "400", "401", "429" })
         {
             Assert.True(responses.TryGetProperty(status, out _), $"Missing response {status}");
         }
     }
 
     [Fact]
-    public void Endpoint_declares_200_400_401_and_500()
+    public void Endpoint_declares_200_400_401_429_and_500()
     {
         using var factory = ApiFactory.Create(Environments.Production);
         var endpoint = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
@@ -183,6 +183,6 @@ public class SignInEndpointTests(PostgresFixture postgres)
 
         var produced = endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>().Select(m => m.StatusCode);
 
-        Assert.Equal([200, 400, 401, 500], produced.Order());
+        Assert.Equal([200, 400, 401, 429, 500], produced.Order());
     }
 }

@@ -34,10 +34,18 @@ Facts checked locally on 2026-12-21, in the installed 10.0.16 reference pack and
   uses.
 - Redis is not in the AppHost, by an earlier human decision (ADR 0003).
 
-Unverified (no web access). The developer checks these and records the result here:
+Verified for #40 on 2026-12-21, with a throwaway console project on the installed 10.0.16 shared
+framework (not committed):
 
-- The built-in limiters cannot use a `TimeProvider`, and a rejected fixed-window lease carries
-  `RetryAfter`. Still unverified; it belongs to #40.
+- Neither `FixedWindowRateLimiterOptions` (properties: `Window`, `AutoReplenishment`, `PermitLimit`,
+  `QueueProcessingOrder`, `QueueLimit`) nor `RateLimiterOptions` (`GlobalLimiter`, `OnRejected`,
+  `RejectionStatusCode`) has a `TimeProvider`, and no public member of `System.Threading.RateLimiting`
+  or `Microsoft.AspNetCore.RateLimiting` mentions one. The limiters cannot use a controllable clock,
+  so tests use a short real window and wait for `Retry-After`.
+- A rejected `FixedWindowRateLimiter` lease carries `MetadataName.RetryAfter`. With a 3 second window
+  it was 3 seconds, and still 3 seconds after waiting 1.5 seconds: the value is the window length,
+  not the time left. The Api sends it as is (rounded up, at least 1), so it can overstate the wait.
+  After the full window the next request was acquired.
 
 Verified for #41 on 2026-12-21, with a throwaway console project on the installed 10.0.16 shared
 framework (`WebApplication.CreateBuilder` plus `TestServer`, not committed). The same behaviour is

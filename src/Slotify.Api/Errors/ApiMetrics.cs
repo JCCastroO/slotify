@@ -8,14 +8,22 @@ internal sealed class ApiMetrics
 
     public const string FailedResultsName = "slotify.api.failed_results";
 
+    public const string RateLimitedName = "slotify.api.rate_limited_requests";
+
     private readonly Counter<long> failedResults;
+
+    private readonly Counter<long> rateLimited;
 
     public ApiMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(MeterName);
         failedResults = meter.CreateCounter<long>(FailedResultsName, unit: "{result}", description: "Failed results mapped to ProblemDetails");
+        rateLimited = meter.CreateCounter<long>(RateLimitedName, unit: "{request}", description: "Requests rejected by the request limit");
     }
 
     public void FailedResult(int statusCode, string errorCode) =>
         failedResults.Add(1, new KeyValuePair<string, object?>("status_code", statusCode), new KeyValuePair<string, object?>("error_code", errorCode));
+
+    public void RateLimited(string route) =>
+        rateLimited.Add(1, new KeyValuePair<string, object?>("route", route));
 }
