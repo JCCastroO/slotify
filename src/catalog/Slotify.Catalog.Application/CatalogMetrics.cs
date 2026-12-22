@@ -22,6 +22,8 @@ internal sealed class CatalogMetrics
 
     public const string ProfessionalListsName = "slotify.catalog.professional_lists";
 
+    public const string ServiceAssignmentsName = "slotify.catalog.service_assignments";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> businessesRegistered;
@@ -39,6 +41,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> professionalReads;
 
     private readonly Counter<long> professionalLists;
+
+    private readonly Counter<long> serviceAssignments;
 
     public CatalogMetrics(IMeterFactory meterFactory)
     {
@@ -75,7 +79,19 @@ internal sealed class CatalogMetrics
             ProfessionalListsName,
             unit: "{list}",
             description: "Professional list reads by outcome");
+        serviceAssignments = meter.CreateCounter<long>(
+            ServiceAssignmentsName,
+            unit: "{assignment}",
+            description: "Service assignments to professionals by outcome");
     }
+
+    public void ServiceAssigned(ServiceAssignmentOutcome outcome) =>
+        serviceAssignments.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            ServiceAssignmentOutcome.Success => "success",
+            ServiceAssignmentOutcome.AlreadyAssigned => "already_assigned",
+            _ => "not_found",
+        }));
 
     public void BusinessRegistered(BusinessRegistrationOutcome outcome) =>
         businessesRegistered.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
@@ -143,6 +159,13 @@ internal enum ProfessionalAddOutcome
     Success,
     Invalid,
     LimitReached,
+    NotFound,
+}
+
+internal enum ServiceAssignmentOutcome
+{
+    Success,
+    AlreadyAssigned,
     NotFound,
 }
 

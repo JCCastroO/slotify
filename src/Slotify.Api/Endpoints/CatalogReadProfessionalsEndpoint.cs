@@ -44,13 +44,13 @@ internal static class CatalogReadProfessionalsEndpoint
                 var parsedBusinessId = ParseId(businessId, "business");
                 var parsedProfessionalId = ParseId(professionalId, "professional");
                 return (await sender.Send(new GetProfessional(ownerId, parsedBusinessId, parsedProfessionalId), cancellationToken))
-                    .ToHttpResult(http, professional => TypedResults.Ok(ToResponse(professional)));
+                    .ToHttpResult(http, professional => TypedResults.Ok(ToDetailResponse(professional)));
             })
             .WithName("CatalogGetProfessional")
             .WithSummary("Reads a professional of a business owned by the signed-in user.")
-            .WithDescription("Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, and 404 catalog.not_found.professional when the professional does not exist or belongs to another business. A malformed id returns 400.")
+            .WithDescription("Includes serviceIds, the ids of the services the professional performs. Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, and 404 catalog.not_found.professional when the professional does not exist or belongs to another business. A malformed id returns 400.")
             .RequireAuthorization(AuthorizationPolicies.Owner)
-            .Produces<ProfessionalResponse>(StatusCodes.Status200OK)
+            .Produces<ProfessionalDetailResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -67,6 +67,14 @@ internal static class CatalogReadProfessionalsEndpoint
 
     private static ProfessionalResponse ToResponse(ProfessionalDetails professional) =>
         new(professional.Id, professional.BusinessId, professional.Name);
+
+    private static ProfessionalDetailResponse ToDetailResponse(ProfessionalDetails professional) =>
+        new(professional.Id, professional.BusinessId, professional.Name, professional.ServiceIds);
+
+    internal sealed record ProfessionalDetailResponse(Guid Id, Guid BusinessId, string Name, IReadOnlyCollection<Guid> ServiceIds)
+    {
+        public override string ToString() => nameof(ProfessionalDetailResponse);
+    }
 
     internal sealed record ProfessionalResponse(Guid Id, Guid BusinessId, string Name)
     {
