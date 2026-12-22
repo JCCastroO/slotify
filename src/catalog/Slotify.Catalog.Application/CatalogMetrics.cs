@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace Slotify.Catalog.Application;
@@ -30,6 +31,8 @@ internal sealed class CatalogMetrics
 
     public const string ProfessionalsEditedName = "slotify.catalog.professionals_edited";
 
+    public const string ProfessionalsStatusChangedName = "slotify.catalog.professionals_status_changed";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
@@ -39,6 +42,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> servicesStatusChanged;
 
     private readonly Counter<long> professionalsEdited;
+
+    private readonly Counter<long> professionalsStatusChanged;
 
     private readonly Counter<long> businessesRegistered;
 
@@ -109,7 +114,14 @@ internal sealed class CatalogMetrics
             ProfessionalsEditedName,
             unit: "{professional}",
             description: "Professional edits by outcome");
+        professionalsStatusChanged = meter.CreateCounter<long>(
+            ProfessionalsStatusChangedName,
+            unit: "{professional}",
+            description: "Professional deactivations and reactivations by action and outcome");
     }
+
+    public void ProfessionalStatusChanged(StatusAction action, StatusOutcome outcome) =>
+        professionalsStatusChanged.Add(1, StatusTags(action, outcome));
 
     public void ProfessionalEdited(ProfessionalEditOutcome outcome) =>
         professionalsEdited.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
@@ -120,16 +132,7 @@ internal sealed class CatalogMetrics
         }));
 
     public void ServiceStatusChanged(StatusAction action, StatusOutcome outcome) =>
-        servicesStatusChanged.Add(
-            1,
-            new KeyValuePair<string, object?>(ActionTag, action == StatusAction.Deactivate ? "deactivate" : "reactivate"),
-            new KeyValuePair<string, object?>(OutcomeTag, outcome switch
-            {
-                StatusOutcome.Success => "success",
-                StatusOutcome.Unchanged => "unchanged",
-                StatusOutcome.LimitReached => "limit_reached",
-                _ => "not_found",
-            }));
+        servicesStatusChanged.Add(1, StatusTags(action, outcome));
 
     public void ServiceEdited(ServiceEditOutcome outcome) =>
         servicesEdited.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
@@ -189,6 +192,20 @@ internal sealed class CatalogMetrics
     public void ProfessionalRead(ReadOutcome outcome) => professionalReads.Add(1, ReadOutcomeTag(outcome));
 
     public void ProfessionalListed(ReadOutcome outcome) => professionalLists.Add(1, ReadOutcomeTag(outcome));
+
+    private static TagList StatusTags(StatusAction action, StatusOutcome outcome) => new()
+    {
+        { ActionTag, action == StatusAction.Deactivate ? "deactivate" : "reactivate" },
+        {
+            OutcomeTag, outcome switch
+            {
+                StatusOutcome.Success => "success",
+                StatusOutcome.Unchanged => "unchanged",
+                StatusOutcome.LimitReached => "limit_reached",
+                _ => "not_found",
+            }
+        },
+    };
 
     private static KeyValuePair<string, object?> ReadOutcomeTag(ReadOutcome outcome) =>
         new(OutcomeTag, outcome == ReadOutcome.Found ? "found" : "not_found");
