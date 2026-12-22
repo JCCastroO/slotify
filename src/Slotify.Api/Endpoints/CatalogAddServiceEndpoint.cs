@@ -35,7 +35,7 @@ internal static class CatalogAddServiceEndpoint
             })
             .WithName("CatalogAddService")
             .WithSummary("Adds a service to a business owned by the signed-in user.")
-            .WithDescription("The owner comes only from the access token; any ownerId in the body is ignored. Returns 404 catalog.not_found.business both when the business does not exist and when it belongs to another owner. The name is trimmed and unique per business, ignoring case (409 catalog.conflict.service_name_taken). The duration is in minutes, in multiples of 5. The price is an integer in cents; the currency is fixed. A business holds at most 100 services (409 catalog.conflict.service_limit_reached). The Location header points to the by-id read of the service.")
+            .WithDescription("The owner comes only from the access token; any ownerId in the body is ignored. Returns 404 catalog.not_found.business both when the business does not exist and when it belongs to another owner. The name is trimmed and unique per business, ignoring case (409 catalog.conflict.service_name_taken). The duration is in minutes, in multiples of 5. The price is an integer in cents; the currency is fixed. A business holds at most 100 services (409 catalog.conflict.service_limit_reached). The Location header points to the by-id read of the service. The 409 catalog.conflict.service_name_taken problem carries the extension member existingServiceId when the existing service with that name is inactive, so the owner can reactivate or rename it.")
             .RequireAuthorization(AuthorizationPolicies.Owner)
             .WithMetadata(new RequestBodyLimit.Metadata(MaxBodyBytes))
             .Accepts<AddServiceRequest>("application/json")

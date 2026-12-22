@@ -177,6 +177,22 @@ public class EditServiceEndpointTests(PostgresFixture postgres)
         Assert.Equal("bad_request", (await ProblemAsync(response)).GetProperty("code").GetString());
     }
 
+    [Fact]
+    public async Task An_empty_body_without_content_type_returns_a_4xx_problem()
+    {
+        var (factory, _) = await StartAsync();
+        await using var _f = factory;
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var businessId = await RegisterBusinessAsync(client, ana, "Acme");
+        var serviceId = await AddServiceAsync(client, ana, businessId, "Haircut");
+
+        var response = await PutAsync(client, businessId.ToString(), serviceId.ToString(), null, ana);
+
+        Assert.InRange((int)response.StatusCode, 400, 499);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Theory]
     [InlineData("bad-business", false)]
     [InlineData("bad-service", true)]
@@ -333,6 +349,8 @@ public class EditServiceEndpointTests(PostgresFixture postgres)
 
         Assert.Equal(["Bearer"], operation.GetProperty("security").EnumerateArray().SelectMany(r => r.EnumerateObject()).Select(p => p.Name));
         Assert.Contains("existingServiceId", operation.GetProperty("description").GetString());
+        var postOperation = document.GetProperty("paths").GetProperty($"{BusinessesRoute}/{{businessId}}/services").GetProperty("post");
+        Assert.Contains("existingServiceId", postOperation.GetProperty("description").GetString());
         var schemas = document.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("EditServiceRequest", out var request));
         Assert.False(request.GetProperty("properties").TryGetProperty("isActive", out _));
