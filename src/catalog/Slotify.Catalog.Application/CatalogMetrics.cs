@@ -12,6 +12,10 @@ internal sealed class CatalogMetrics
 
     public const string ServicesAddedName = "slotify.catalog.services_added";
 
+    public const string ServiceReadsName = "slotify.catalog.service_reads";
+
+    public const string ServiceListsName = "slotify.catalog.service_lists";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> businessesRegistered;
@@ -19,6 +23,10 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> businessReads;
 
     private readonly Counter<long> servicesAdded;
+
+    private readonly Counter<long> serviceReads;
+
+    private readonly Counter<long> serviceLists;
 
     public CatalogMetrics(IMeterFactory meterFactory)
     {
@@ -35,6 +43,14 @@ internal sealed class CatalogMetrics
             ServicesAddedName,
             unit: "{service}",
             description: "Service additions by outcome");
+        serviceReads = meter.CreateCounter<long>(
+            ServiceReadsName,
+            unit: "{read}",
+            description: "Service reads by id, by outcome");
+        serviceLists = meter.CreateCounter<long>(
+            ServiceListsName,
+            unit: "{list}",
+            description: "Service list reads by outcome");
     }
 
     public void BusinessRegistered(BusinessRegistrationOutcome outcome) =>
@@ -61,6 +77,19 @@ internal sealed class CatalogMetrics
             BusinessReadOutcome.Found => "found",
             _ => "not_found",
         }));
+
+    public void ServiceRead(ServiceReadOutcome outcome) => serviceReads.Add(1, ReadOutcomeTag(outcome));
+
+    public void ServiceListed(ServiceReadOutcome outcome) => serviceLists.Add(1, ReadOutcomeTag(outcome));
+
+    private static KeyValuePair<string, object?> ReadOutcomeTag(ServiceReadOutcome outcome) =>
+        new(OutcomeTag, outcome == ServiceReadOutcome.Found ? "found" : "not_found");
+}
+
+internal enum ServiceReadOutcome
+{
+    Found,
+    NotFound,
 }
 
 internal enum ServiceAddOutcome

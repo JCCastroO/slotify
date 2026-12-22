@@ -5,7 +5,7 @@ namespace Slotify.Catalog.Tests;
 
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17").Build();
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17").WithCommand("-c", "max_connections=300").Build();
 
     public Task InitializeAsync() => container.StartAsync();
 
