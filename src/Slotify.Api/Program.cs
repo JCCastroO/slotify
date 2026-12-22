@@ -76,6 +76,7 @@ app.MapIdentityOwnRole();
 app.MapCatalogRegisterBusiness();
 app.MapCatalogGetBusiness();
 app.MapCatalogAddService();
+app.MapCatalogReadServices();
 
 app.Run();
 
