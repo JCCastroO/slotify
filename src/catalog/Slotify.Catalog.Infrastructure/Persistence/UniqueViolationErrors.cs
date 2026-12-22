@@ -8,6 +8,7 @@ internal static class UniqueViolationErrors
     {
         [BusinessConfiguration.UniqueOwnerNameIndex] = CatalogErrors.BusinessNameTaken,
         [ServiceConfiguration.UniqueBusinessNameIndex] = CatalogErrors.ServiceNameTaken,
+        [ProfessionalServiceConfiguration.PrimaryKey] = CatalogErrors.ServiceAlreadyAssigned,
     };
 
     public static bool TryGet(string? constraintName, out CatalogException error)

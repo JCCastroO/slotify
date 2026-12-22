@@ -85,6 +85,32 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Slotify.Catalog.Domain.ProfessionalService", b =>
+                {
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("professional_id");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.HasKey("ProfessionalId", "ServiceId")
+                        .HasName("pk_professional_services");
+
+                    b.HasIndex("BusinessId", "ProfessionalId")
+                        .HasDatabaseName("ix_professional_services_business_professional");
+
+                    b.HasIndex("BusinessId", "ServiceId")
+                        .HasDatabaseName("ix_professional_services_business_service");
+
+                    b.ToTable("professional_services", "catalog");
+                });
+
             modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
                 {
                     b.Property<Guid>("Id")
@@ -146,6 +172,25 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_professionals_businesses");
                 });
 
+            modelBuilder.Entity("Slotify.Catalog.Domain.ProfessionalService", b =>
+                {
+                    b.HasOne("Slotify.Catalog.Domain.Professional", null)
+                        .WithMany("_services")
+                        .HasForeignKey("BusinessId", "ProfessionalId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_professional_services_professionals");
+
+                    b.HasOne("Slotify.Catalog.Domain.Service", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ServiceId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_professional_services_services");
+                });
+
             modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
                 {
                     b.HasOne("Slotify.Catalog.Domain.Business", null)
@@ -154,6 +199,11 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_services_businesses");
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
+                {
+                    b.Navigation("_services");
                 });
 #pragma warning restore 612, 618
         }

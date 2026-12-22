@@ -6,6 +6,8 @@ public sealed class Professional
 {
     public const int MaxPerBusiness = 50;
 
+    private readonly List<ProfessionalService> _services = [];
+
     private Professional() => Name = null!;
 
     private Professional(Guid id, Guid businessId, ProfessionalName name)
@@ -21,6 +23,8 @@ public sealed class Professional
 
     public ProfessionalName Name { get; private set; }
 
+    public IReadOnlyCollection<Guid> ServiceIds => _services.Select(link => link.ServiceId).ToArray();
+
     public static Result<Professional> Register(Guid businessId, string? name)
     {
         if (businessId == Guid.Empty)
@@ -32,6 +36,24 @@ public sealed class Professional
             ? Result.Success(new Professional(Guid.CreateVersion7(), businessId, professionalName))
             : Result.Error<Professional>(CatalogErrors.ProfessionalInvalid(
                 new Dictionary<string, string[]> { ["name"] = [CatalogErrors.NameMessage] }));
+    }
+
+    public Result AssignService(Service service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+
+        if (service.BusinessId != BusinessId)
+        {
+            return Result.Error(CatalogErrors.ServiceNotFound);
+        }
+
+        if (_services.Exists(link => link.ServiceId == service.Id))
+        {
+            return Result.Success();
+        }
+
+        _services.Add(new ProfessionalService(BusinessId, Id, service.Id));
+        return Result.Success();
     }
 
     public override string ToString() => $"{nameof(Professional)} {Id}";
