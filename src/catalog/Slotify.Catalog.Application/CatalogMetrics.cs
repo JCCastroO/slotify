@@ -28,6 +28,8 @@ internal sealed class CatalogMetrics
 
     public const string ServicesStatusChangedName = "slotify.catalog.services_status_changed";
 
+    public const string ProfessionalsEditedName = "slotify.catalog.professionals_edited";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
@@ -35,6 +37,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> servicesEdited;
 
     private readonly Counter<long> servicesStatusChanged;
+
+    private readonly Counter<long> professionalsEdited;
 
     private readonly Counter<long> businessesRegistered;
 
@@ -101,7 +105,19 @@ internal sealed class CatalogMetrics
             ServicesStatusChangedName,
             unit: "{service}",
             description: "Service deactivations and reactivations by action and outcome");
+        professionalsEdited = meter.CreateCounter<long>(
+            ProfessionalsEditedName,
+            unit: "{professional}",
+            description: "Professional edits by outcome");
     }
+
+    public void ProfessionalEdited(ProfessionalEditOutcome outcome) =>
+        professionalsEdited.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            ProfessionalEditOutcome.Success => "success",
+            ProfessionalEditOutcome.Invalid => "invalid",
+            _ => "not_found",
+        }));
 
     public void ServiceStatusChanged(StatusAction action, StatusOutcome outcome) =>
         servicesStatusChanged.Add(
@@ -220,6 +236,13 @@ internal enum ProfessionalAddOutcome
     Success,
     Invalid,
     LimitReached,
+    NotFound,
+}
+
+internal enum ProfessionalEditOutcome
+{
+    Success,
+    Invalid,
     NotFound,
 }
 
