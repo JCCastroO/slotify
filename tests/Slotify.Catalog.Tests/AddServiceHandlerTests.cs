@@ -128,6 +128,40 @@ public class AddServiceHandlerTests
     }
 
     [Fact]
+    public async Task Duplicate_of_an_active_service_carries_no_existing_id()
+    {
+        unitOfWork.Outcome = Result.Error(CatalogErrors.ServiceNameTaken);
+        services.ExistingByName = Service.Create(business.Id, "Corte", 30, 1000).TryGetValue(out var active)
+            ? active
+            : throw new InvalidOperationException();
+
+        var result = await CreateHandler().Handle(Command(), default);
+
+        Assert.False(result.Exception!.Data.Contains(CatalogException.ExistingServiceIdDataKey));
+        Assert.Equal("duplicate", Outcome());
+    }
+
+    [Fact]
+    public async Task Duplicate_of_an_inactive_service_carries_its_id_and_suggests_reactivating_or_renaming()
+    {
+        unitOfWork.Outcome = Result.Error(CatalogErrors.ServiceNameTaken);
+        var inactive = Service.Create(business.Id, "Corte", 30, 1000).TryGetValue(out var value)
+            ? value
+            : throw new InvalidOperationException();
+        inactive.Deactivate();
+        services.ExistingByName = inactive;
+
+        var result = await CreateHandler().Handle(Command(), default);
+
+        var error = Assert.IsType<CatalogException>(result.Exception);
+        Assert.Equal("catalog.conflict.service_name_taken", error.Code);
+        Assert.Equal(inactive.Id, error.Data[CatalogException.ExistingServiceIdDataKey]);
+        Assert.Contains("Reactivate", error.Message);
+        Assert.Equal(1, transactions.Disposed);
+        Assert.Equal("duplicate", Outcome());
+    }
+
+    [Fact]
     public async Task With_100_services_returns_limit_reached_without_saving()
     {
         services.Existing = Service.MaxPerBusiness;
@@ -287,7 +321,9 @@ public class AddServiceHandlerTests
         }
 
         public Task<Service?> FindByNameAsync(Guid businessId, ServiceName name, CancellationToken cancellationToken) =>
-            Task.FromResult(Added.FirstOrDefault(service => service.Name == name));
+            Task.FromResult(ExistingByName ?? Added.FirstOrDefault(service => service.Name == name));
+
+        public Service? ExistingByName { get; set; }
     }
 
     private sealed class FakeUnitOfWork(FakeServiceRepository repository) : ICatalogUnitOfWork

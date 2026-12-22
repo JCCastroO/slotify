@@ -8,6 +8,8 @@ public sealed class CatalogException : Exception
 
     public const string RetryAfterDataKey = "slotify.error.retry_after";
 
+    public const string ExistingServiceIdDataKey = "slotify.error.existing_service_id";
+
     public CatalogException(string code, string message, IReadOnlyDictionary<string, string[]>? fieldErrors = null, TimeSpan? retryAfter = null)
         : base(message)
     {

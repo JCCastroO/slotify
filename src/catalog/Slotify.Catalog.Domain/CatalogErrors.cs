@@ -50,6 +50,15 @@ public static class CatalogErrors
     public static string PriceMessage =>
         $"The price must be between 0 and {ServicePrice.MaxInCents} cents.";
 
+    public static CatalogException ServiceNameTakenByInactive(Guid existingServiceId)
+    {
+        var error = new CatalogException(
+            "catalog.conflict.service_name_taken",
+            "The business already has an inactive service with this name. Reactivate it or rename it.");
+        error.Data[CatalogException.ExistingServiceIdDataKey] = existingServiceId;
+        return error;
+    }
+
     public static CatalogException BusinessInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.business_invalid", "The business is not valid.", fieldErrors);
 
