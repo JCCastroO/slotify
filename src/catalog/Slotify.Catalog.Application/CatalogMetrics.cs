@@ -26,9 +26,15 @@ internal sealed class CatalogMetrics
 
     public const string ServicesEditedName = "slotify.catalog.services_edited";
 
+    public const string ServicesStatusChangedName = "slotify.catalog.services_status_changed";
+
+    public const string ActionTag = "action";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> servicesEdited;
+
+    private readonly Counter<long> servicesStatusChanged;
 
     private readonly Counter<long> businessesRegistered;
 
@@ -91,7 +97,23 @@ internal sealed class CatalogMetrics
             ServicesEditedName,
             unit: "{service}",
             description: "Service edits by outcome");
+        servicesStatusChanged = meter.CreateCounter<long>(
+            ServicesStatusChangedName,
+            unit: "{service}",
+            description: "Service deactivations and reactivations by action and outcome");
     }
+
+    public void ServiceStatusChanged(StatusAction action, StatusOutcome outcome) =>
+        servicesStatusChanged.Add(
+            1,
+            new KeyValuePair<string, object?>(ActionTag, action == StatusAction.Deactivate ? "deactivate" : "reactivate"),
+            new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+            {
+                StatusOutcome.Success => "success",
+                StatusOutcome.Unchanged => "unchanged",
+                StatusOutcome.LimitReached => "limit_reached",
+                _ => "not_found",
+            }));
 
     public void ServiceEdited(ServiceEditOutcome outcome) =>
         servicesEdited.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
@@ -154,6 +176,20 @@ internal sealed class CatalogMetrics
 
     private static KeyValuePair<string, object?> ReadOutcomeTag(ReadOutcome outcome) =>
         new(OutcomeTag, outcome == ReadOutcome.Found ? "found" : "not_found");
+}
+
+internal enum StatusAction
+{
+    Deactivate,
+    Reactivate,
+}
+
+internal enum StatusOutcome
+{
+    Success,
+    Unchanged,
+    LimitReached,
+    NotFound,
 }
 
 internal enum ReadOutcome
