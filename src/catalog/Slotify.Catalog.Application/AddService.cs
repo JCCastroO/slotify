@@ -23,6 +23,18 @@ internal sealed class AddServiceHandler(
 {
     public async Task<Result<AddedService>> Handle(AddService request, CancellationToken cancellationToken)
     {
+        var result = await AddAsync(request, cancellationToken);
+        if (result.IsSuccess)
+        {
+            return result;
+        }
+
+        var error = await ServiceNameConflict.EnrichAsync(services, request.BusinessId, request.Name, result.Exception!, cancellationToken);
+        return ReferenceEquals(error, result.Exception) ? result : Result.Error<AddedService>(error);
+    }
+
+    private async Task<Result<AddedService>> AddAsync(AddService request, CancellationToken cancellationToken)
+    {
         await using var transaction = await transactions.BeginAsync(cancellationToken);
 
         var business = await businesses.GetOwnedForUpdateAsync(request.BusinessId, request.OwnerId, cancellationToken);

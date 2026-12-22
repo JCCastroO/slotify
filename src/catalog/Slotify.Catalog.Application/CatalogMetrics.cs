@@ -24,7 +24,11 @@ internal sealed class CatalogMetrics
 
     public const string ServiceAssignmentsName = "slotify.catalog.service_assignments";
 
+    public const string ServicesEditedName = "slotify.catalog.services_edited";
+
     public const string OutcomeTag = "outcome";
+
+    private readonly Counter<long> servicesEdited;
 
     private readonly Counter<long> businessesRegistered;
 
@@ -83,7 +87,20 @@ internal sealed class CatalogMetrics
             ServiceAssignmentsName,
             unit: "{assignment}",
             description: "Service assignments to professionals by outcome");
+        servicesEdited = meter.CreateCounter<long>(
+            ServicesEditedName,
+            unit: "{service}",
+            description: "Service edits by outcome");
     }
+
+    public void ServiceEdited(ServiceEditOutcome outcome) =>
+        servicesEdited.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            ServiceEditOutcome.Success => "success",
+            ServiceEditOutcome.Invalid => "invalid",
+            ServiceEditOutcome.Duplicate => "duplicate",
+            _ => "not_found",
+        }));
 
     public void ServiceAssigned(ServiceAssignmentOutcome outcome) =>
         serviceAssignments.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
@@ -151,6 +168,14 @@ internal enum ServiceAddOutcome
     Invalid,
     Duplicate,
     LimitReached,
+    NotFound,
+}
+
+internal enum ServiceEditOutcome
+{
+    Success,
+    Invalid,
+    Duplicate,
     NotFound,
 }
 
