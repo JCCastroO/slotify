@@ -57,6 +57,67 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_businesses_name_length", "char_length(name) BETWEEN 1 AND 100");
                         });
                 });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("Duration")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer")
+                        .HasColumnName("price_in_cents");
+
+                    b.HasKey("Id")
+                        .HasName("pk_services");
+
+                    b.HasAlternateKey("BusinessId", "Id")
+                        .HasName("ak_services_business_id");
+
+                    b.HasIndex("BusinessId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_services_business_name");
+
+                    b.ToTable("services", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_services_currency", "currency = 'BRL'");
+
+                            t.HasCheckConstraint("ck_services_duration", "duration_minutes BETWEEN 5 AND 480 AND duration_minutes % 5 = 0");
+
+                            t.HasCheckConstraint("ck_services_name_length", "char_length(name) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_services_price", "price_in_cents BETWEEN 0 AND 10000000");
+                        });
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
+                {
+                    b.HasOne("Slotify.Catalog.Domain.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_services_businesses");
+                });
 #pragma warning restore 612, 618
         }
     }
