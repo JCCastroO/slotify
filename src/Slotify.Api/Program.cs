@@ -77,6 +77,7 @@ app.MapCatalogRegisterBusiness();
 app.MapCatalogGetBusiness();
 app.MapCatalogAddService();
 app.MapCatalogEditService();
+app.MapCatalogServiceStatus();
 app.MapCatalogAddProfessional();
 app.MapCatalogReadServices();
 app.MapCatalogReadProfessionals();
