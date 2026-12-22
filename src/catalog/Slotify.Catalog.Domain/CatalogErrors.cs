@@ -18,11 +18,30 @@ public static class CatalogErrors
     public static CatalogException BusinessNotFound { get; } =
         new("catalog.not_found.business", "The business was not found.");
 
+    public static CatalogException ServiceNameTaken { get; } =
+        new("catalog.conflict.service_name_taken", "The business already has a service with this name.");
+
+    public static CatalogException ServiceLimitReached { get; } = new(
+        "catalog.conflict.service_limit_reached",
+        $"The business reached the limit of {Service.MaxPerBusiness} services.");
+
+    public static CatalogException ServiceNotFound { get; } =
+        new("catalog.not_found.service", "The service was not found.");
+
     public static string NameMessage =>
         $"The name must have between 1 and {BusinessName.MaxLength} characters and no control characters.";
 
     public static string TimeZoneMessage => "The time zone must be a valid IANA id, such as America/Sao_Paulo.";
 
+    public static string DurationMessage =>
+        $"The duration must be between {ServiceDuration.MinMinutes} and {ServiceDuration.MaxMinutes} minutes, in multiples of {ServiceDuration.StepMinutes}.";
+
+    public static string PriceMessage =>
+        $"The price must be between 0 and {ServicePrice.MaxInCents} cents.";
+
     public static CatalogException BusinessInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.business_invalid", "The business is not valid.", fieldErrors);
+
+    public static CatalogException ServiceInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("catalog.validation.service_invalid", "The service is not valid.", fieldErrors);
 }
