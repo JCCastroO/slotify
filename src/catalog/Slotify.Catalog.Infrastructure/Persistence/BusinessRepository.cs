@@ -9,4 +9,10 @@ internal sealed class BusinessRepository(CatalogDbContext context) : IBusinessRe
 
     public Task<Business?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Businesses.FirstOrDefaultAsync(business => business.Id == id, cancellationToken);
+
+    public Task<Business?> GetOwnedForUpdateAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
+        context.Businesses
+            .FromSql($"SELECT * FROM catalog.businesses WHERE id = {id} AND owner_id = {ownerId} FOR UPDATE")
+            .AsTracking()
+            .FirstOrDefaultAsync(cancellationToken);
 }

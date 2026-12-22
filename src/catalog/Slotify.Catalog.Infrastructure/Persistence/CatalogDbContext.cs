@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using OperationResult;
 using Slotify.Catalog.Application;
@@ -6,7 +7,7 @@ using Slotify.Catalog.Domain;
 
 namespace Slotify.Catalog.Infrastructure.Persistence;
 
-internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options), ICatalogUnitOfWork
+internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options), ICatalogUnitOfWork, ICatalogTransactions
 {
     public const string Schema = "catalog";
 
@@ -30,6 +31,9 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
         }
     }
 
+    async Task<ICatalogTransaction> ICatalogTransactions.BeginAsync(CancellationToken cancellationToken) =>
+        new CatalogTransaction(await Database.BeginTransactionAsync(cancellationToken));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -46,5 +50,12 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
 
         conflict = null!;
         return false;
+    }
+
+    private sealed class CatalogTransaction(IDbContextTransaction transaction) : ICatalogTransaction
+    {
+        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => transaction.DisposeAsync();
     }
 }
