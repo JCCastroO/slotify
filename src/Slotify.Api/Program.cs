@@ -78,6 +78,7 @@ app.MapCatalogGetBusiness();
 app.MapCatalogAddService();
 app.MapCatalogAddProfessional();
 app.MapCatalogReadServices();
+app.MapCatalogReadProfessionals();
 
 app.Run();
 

@@ -18,6 +18,10 @@ internal sealed class CatalogMetrics
 
     public const string ServiceListsName = "slotify.catalog.service_lists";
 
+    public const string ProfessionalReadsName = "slotify.catalog.professional_reads";
+
+    public const string ProfessionalListsName = "slotify.catalog.professional_lists";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> businessesRegistered;
@@ -31,6 +35,10 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> serviceReads;
 
     private readonly Counter<long> serviceLists;
+
+    private readonly Counter<long> professionalReads;
+
+    private readonly Counter<long> professionalLists;
 
     public CatalogMetrics(IMeterFactory meterFactory)
     {
@@ -59,6 +67,14 @@ internal sealed class CatalogMetrics
             ServiceListsName,
             unit: "{list}",
             description: "Service list reads by outcome");
+        professionalReads = meter.CreateCounter<long>(
+            ProfessionalReadsName,
+            unit: "{read}",
+            description: "Professional reads by id, by outcome");
+        professionalLists = meter.CreateCounter<long>(
+            ProfessionalListsName,
+            unit: "{list}",
+            description: "Professional list reads by outcome");
     }
 
     public void BusinessRegistered(BusinessRegistrationOutcome outcome) =>
@@ -95,15 +111,19 @@ internal sealed class CatalogMetrics
             _ => "not_found",
         }));
 
-    public void ServiceRead(ServiceReadOutcome outcome) => serviceReads.Add(1, ReadOutcomeTag(outcome));
+    public void ServiceRead(ReadOutcome outcome) => serviceReads.Add(1, ReadOutcomeTag(outcome));
 
-    public void ServiceListed(ServiceReadOutcome outcome) => serviceLists.Add(1, ReadOutcomeTag(outcome));
+    public void ServiceListed(ReadOutcome outcome) => serviceLists.Add(1, ReadOutcomeTag(outcome));
 
-    private static KeyValuePair<string, object?> ReadOutcomeTag(ServiceReadOutcome outcome) =>
-        new(OutcomeTag, outcome == ServiceReadOutcome.Found ? "found" : "not_found");
+    public void ProfessionalRead(ReadOutcome outcome) => professionalReads.Add(1, ReadOutcomeTag(outcome));
+
+    public void ProfessionalListed(ReadOutcome outcome) => professionalLists.Add(1, ReadOutcomeTag(outcome));
+
+    private static KeyValuePair<string, object?> ReadOutcomeTag(ReadOutcome outcome) =>
+        new(OutcomeTag, outcome == ReadOutcome.Found ? "found" : "not_found");
 }
 
-internal enum ServiceReadOutcome
+internal enum ReadOutcome
 {
     Found,
     NotFound,

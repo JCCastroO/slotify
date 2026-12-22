@@ -22,13 +22,13 @@ internal sealed class ListServicesHandler(
         var business = await businesses.GetByIdAsync(request.BusinessId, cancellationToken);
         if (business is null || business.OwnerId != request.OwnerId)
         {
-            metrics.ServiceListed(ServiceReadOutcome.NotFound);
+            metrics.ServiceListed(ReadOutcome.NotFound);
             logger.LogInformation("Services not listed: business {BusinessId} not found for owner {OwnerId}", request.BusinessId, request.OwnerId);
             return Result.Error<IReadOnlyList<ServiceDetails>>(CatalogErrors.BusinessNotFound);
         }
 
         var items = await services.ListByBusinessAsync(business.Id, cancellationToken);
-        metrics.ServiceListed(ServiceReadOutcome.Found);
+        metrics.ServiceListed(ReadOutcome.Found);
         logger.LogInformation("Listed {Count} services of business {BusinessId}", items.Count, business.Id);
         return Result.Success<IReadOnlyList<ServiceDetails>>(items.Select(ServiceMapping.ToDetails).ToList());
     }
@@ -45,7 +45,7 @@ internal sealed class GetServiceHandler(
         var business = await businesses.GetByIdAsync(request.BusinessId, cancellationToken);
         if (business is null || business.OwnerId != request.OwnerId)
         {
-            metrics.ServiceRead(ServiceReadOutcome.NotFound);
+            metrics.ServiceRead(ReadOutcome.NotFound);
             logger.LogInformation("Service not read: business {BusinessId} not found for owner {OwnerId}", request.BusinessId, request.OwnerId);
             return Result.Error<ServiceDetails>(CatalogErrors.BusinessNotFound);
         }
@@ -53,12 +53,12 @@ internal sealed class GetServiceHandler(
         var service = await services.GetByIdAsync(request.ServiceId, cancellationToken);
         if (service is null || service.BusinessId != business.Id)
         {
-            metrics.ServiceRead(ServiceReadOutcome.NotFound);
+            metrics.ServiceRead(ReadOutcome.NotFound);
             logger.LogInformation("Service {ServiceId} not found in business {BusinessId}", request.ServiceId, business.Id);
             return Result.Error<ServiceDetails>(CatalogErrors.ServiceNotFound);
         }
 
-        metrics.ServiceRead(ServiceReadOutcome.Found);
+        metrics.ServiceRead(ReadOutcome.Found);
         logger.LogInformation("Service {ServiceId} read from business {BusinessId}", service.Id, business.Id);
         return Result.Success(ServiceMapping.ToDetails(service));
     }
