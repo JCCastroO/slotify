@@ -1,6 +1,6 @@
 # 0008. Catalog: the Business aggregate, IANA time zones, persistence and API contract
 
-- Status: Proposed until the #54 PR (all questions Q1 to Q10 decided by the human on 2026-12-21)
+- Status: Accepted (all questions Q1 to Q10 decided by the human on 2026-12-21)
 - Date: 2026-12-21
 - Related: feature "owner registers a business with a name and time zone" (#54 to #58);
   committed with the T1 PR (#54)
