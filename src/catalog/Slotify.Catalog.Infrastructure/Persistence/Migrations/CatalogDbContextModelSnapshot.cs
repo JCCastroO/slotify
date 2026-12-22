@@ -58,6 +58,33 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_professionals");
+
+                    b.HasAlternateKey("BusinessId", "Id")
+                        .HasName("ak_professionals_business_id");
+
+                    b.ToTable("professionals", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_professionals_name_length", "char_length(name) BETWEEN 1 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
                 {
                     b.Property<Guid>("Id")
@@ -107,6 +134,16 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_services_price", "price_in_cents BETWEEN 0 AND 10000000");
                         });
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
+                {
+                    b.HasOne("Slotify.Catalog.Domain.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_professionals_businesses");
                 });
 
             modelBuilder.Entity("Slotify.Catalog.Domain.Service", b =>
