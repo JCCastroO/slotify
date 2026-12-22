@@ -147,7 +147,7 @@ public class ReadProfessionalsEndpointTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(["businessId", "id", "name"], body.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "id", "name", "serviceIds"], body.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(id, body.GetProperty("id").GetGuid());
         Assert.Equal(business, body.GetProperty("businessId").GetGuid());
         Assert.Equal("Maria Lima", body.GetProperty("name").GetString());
@@ -273,6 +273,7 @@ public class ReadProfessionalsEndpointTests(PostgresFixture postgres)
 
         var schemas = document.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("ProfessionalResponse", out _));
+        Assert.True(schemas.TryGetProperty("ProfessionalDetailResponse", out _));
         Assert.True(schemas.TryGetProperty("ProfessionalListResponse", out _));
     }
 }

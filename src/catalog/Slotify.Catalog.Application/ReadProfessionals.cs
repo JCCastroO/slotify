@@ -5,7 +5,7 @@ using Slotify.Catalog.Domain;
 
 namespace Slotify.Catalog.Application;
 
-public sealed record ProfessionalDetails(Guid Id, Guid BusinessId, string Name);
+public sealed record ProfessionalDetails(Guid Id, Guid BusinessId, string Name, IReadOnlyCollection<Guid> ServiceIds);
 
 public sealed record ListProfessionals(Guid OwnerId, Guid BusinessId) : IRequest<Result<IReadOnlyList<ProfessionalDetails>>>;
 
@@ -67,5 +67,5 @@ internal sealed class GetProfessionalHandler(
 internal static class ProfessionalMapping
 {
     public static ProfessionalDetails ToDetails(Professional professional) =>
-        new(professional.Id, professional.BusinessId, professional.Name.Value);
+        new(professional.Id, professional.BusinessId, professional.Name.Value, professional.ServiceIds);
 }

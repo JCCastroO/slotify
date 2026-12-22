@@ -61,7 +61,8 @@ public class ReadProfessionalsHandlerTests
         var result = await ListHandler().Handle(new ListProfessionals(OwnerId, business.Id), default);
 
         Assert.True(result.TryGetValue(out var items));
-        Assert.Equal([new ProfessionalDetails(professional.Id, business.Id, "Corte")], items);
+        var item = Assert.Single(items);
+        Assert.Equal((professional.Id, business.Id, "Corte"), (item.Id, item.BusinessId, item.Name));
         Assert.Equal("found", Outcome(lists));
     }
 
@@ -87,7 +88,8 @@ public class ReadProfessionalsHandlerTests
         var result = await GetHandler().Handle(new GetProfessional(OwnerId, business.Id, professional.Id), default);
 
         Assert.True(result.TryGetValue(out var details));
-        Assert.Equal(new ProfessionalDetails(professional.Id, business.Id, "Corte"), details);
+        Assert.Equal((professional.Id, business.Id, "Corte"), (details.Id, details.BusinessId, details.Name));
+        Assert.Empty(details.ServiceIds);
         Assert.Equal("found", Outcome(reads));
     }
 

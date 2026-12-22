@@ -79,6 +79,7 @@ app.MapCatalogAddService();
 app.MapCatalogAddProfessional();
 app.MapCatalogReadServices();
 app.MapCatalogReadProfessionals();
+app.MapCatalogAssignService();
 
 app.Run();
 
