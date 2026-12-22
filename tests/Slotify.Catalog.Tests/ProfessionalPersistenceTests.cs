@@ -145,17 +145,30 @@ public class ProfessionalPersistenceTests(PostgresFixture postgres)
     }
 
     [Theory]
-    [InlineData("''")]
-    [InlineData("'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'")]
-    public async Task The_check_constraint_rejects_a_raw_insert_with_an_empty_or_101_character_name(string nameLiteral)
+    [InlineData(0)]
+    [InlineData(ProfessionalName.MaxLength + 1)]
+    public async Task The_check_constraint_rejects_a_raw_insert_with_an_empty_or_101_character_name(int length)
     {
         var connectionString = await MigratedDatabaseAsync();
         var businessId = await ABusinessAsync(connectionString);
 
-        var error = await Assert.ThrowsAsync<PostgresException>(() => Insert(connectionString, businessId, nameLiteral));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => Insert(connectionString, businessId, $"'{new string('a', length)}'"));
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
         Assert.Equal("ck_professionals_name_length", error.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(ProfessionalName.MaxLength)]
+    public async Task The_check_constraint_accepts_a_raw_insert_at_the_length_bounds(int length)
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString);
+
+        await Insert(connectionString, businessId, $"'{new string('a', length)}'");
+
+        Assert.Equal(1L, await Scalar(connectionString, "SELECT count(*) FROM catalog.professionals"));
     }
 
     [Fact]
