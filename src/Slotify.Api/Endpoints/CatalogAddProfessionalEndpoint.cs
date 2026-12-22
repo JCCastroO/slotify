@@ -31,7 +31,7 @@ internal static class CatalogAddProfessionalEndpoint
                 return (await sender.Send(command, cancellationToken))
                     .ToHttpResult(http, professional => TypedResults.Created(
                         $"/v1/catalog/businesses/{professional.BusinessId}/professionals/{professional.Id}",
-                        new AddProfessionalResponse(professional.Id, professional.BusinessId, professional.Name)));
+                        new AddProfessionalResponse(professional.Id, professional.BusinessId, professional.Name, professional.IsActive)));
             })
             .WithName("CatalogAddProfessional")
             .WithSummary("Adds a professional to a business owned by the signed-in user.")
@@ -56,7 +56,7 @@ internal static class CatalogAddProfessionalEndpoint
         public override string ToString() => nameof(AddProfessionalRequest);
     }
 
-    internal sealed record AddProfessionalResponse(Guid Id, Guid BusinessId, string Name)
+    internal sealed record AddProfessionalResponse(Guid Id, Guid BusinessId, string Name, bool IsActive)
     {
         public override string ToString() => nameof(AddProfessionalResponse);
     }

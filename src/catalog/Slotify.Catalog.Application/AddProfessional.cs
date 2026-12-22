@@ -5,7 +5,7 @@ using Slotify.Catalog.Domain;
 
 namespace Slotify.Catalog.Application;
 
-public sealed record AddedProfessional(Guid Id, Guid BusinessId, string Name);
+public sealed record AddedProfessional(Guid Id, Guid BusinessId, string Name, bool IsActive);
 
 public sealed record AddProfessional(Guid OwnerId, Guid BusinessId, string? Name)
     : IRequest<Result<AddedProfessional>>
@@ -60,6 +60,6 @@ internal sealed class AddProfessionalHandler(
 
         metrics.ProfessionalAdded(ProfessionalAddOutcome.Success);
         logger.LogInformation("Professional {ProfessionalId} added to business {BusinessId}", professional.Id, business.Id);
-        return Result.Success(new AddedProfessional(professional.Id, professional.BusinessId, professional.Name.Value));
+        return Result.Success(new AddedProfessional(professional.Id, professional.BusinessId, professional.Name.Value, professional.IsActive));
     }
 }
