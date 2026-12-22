@@ -23,6 +23,13 @@ internal sealed class ProfessionalConfiguration : IEntityTypeConfiguration<Profe
             .HasConversion(
                 name => name.Value,
                 value => ReadName(value));
+        professional.HasMany<ProfessionalService>("_services")
+            .WithOne()
+            .HasForeignKey(link => new { link.BusinessId, link.ProfessionalId })
+            .HasPrincipalKey(entity => new { entity.BusinessId, entity.Id })
+            .HasConstraintName("fk_professional_services_professionals")
+            .OnDelete(DeleteBehavior.Cascade);
+        professional.Navigation("_services").UsePropertyAccessMode(PropertyAccessMode.Field);
         professional.HasOne<Business>()
             .WithMany()
             .HasForeignKey(entity => entity.BusinessId)

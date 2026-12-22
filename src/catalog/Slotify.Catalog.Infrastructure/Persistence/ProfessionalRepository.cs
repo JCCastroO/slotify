@@ -8,7 +8,7 @@ internal sealed class ProfessionalRepository(CatalogDbContext context) : IProfes
     public void Add(Professional professional) => context.Professionals.Add(professional);
 
     public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
-        context.Professionals.FirstOrDefaultAsync(professional => professional.Id == id, cancellationToken);
+        context.Professionals.Include("_services").FirstOrDefaultAsync(professional => professional.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
         await context.Professionals

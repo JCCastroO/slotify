@@ -28,6 +28,10 @@ public static class CatalogErrors
     public static CatalogException ServiceNotFound { get; } =
         new("catalog.not_found.service", "The service was not found.");
 
+    public static CatalogException ServiceAlreadyAssigned { get; } = new(
+        "catalog.conflict.service_already_assigned",
+        "The service is already assigned to the professional.");
+
     public static CatalogException ProfessionalLimitReached { get; } = new(
         "catalog.conflict.professional_limit_reached",
         $"The business reached the limit of {Professional.MaxPerBusiness} professionals.");
