@@ -63,6 +63,93 @@ public class ServiceTests
     }
 
     [Fact]
+    public void Create_leaves_the_service_active()
+    {
+        Assert.True(NewService().IsActive);
+    }
+
+    [Fact]
+    public void Update_changes_name_duration_and_price_but_not_identity()
+    {
+        var service = NewService();
+        var (id, businessId) = (service.Id, service.BusinessId);
+
+        Assert.True(service.Update(" Beard ", 45, 6000).IsSuccess);
+
+        Assert.Equal("Beard", service.Name.Value);
+        Assert.Equal(45, service.Duration.Minutes);
+        Assert.Equal(6000, service.Price.InCents);
+        Assert.Equal(id, service.Id);
+        Assert.Equal(businessId, service.BusinessId);
+    }
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(480, 10_000_000)]
+    public void Update_accepts_the_boundaries(int minutes, int cents)
+    {
+        var service = NewService();
+
+        Assert.True(service.Update("B", minutes, cents).IsSuccess);
+        Assert.Equal(minutes, service.Duration.Minutes);
+        Assert.Equal(cents, service.Price.InCents);
+    }
+
+    [Theory]
+    [InlineData("", 30, 100, "name")]
+    [InlineData("A", 4, 100, "durationMinutes")]
+    [InlineData("A", 485, 100, "durationMinutes")]
+    [InlineData("A", 30, -1, "priceInCents")]
+    [InlineData("A", 30, 10_000_001, "priceInCents")]
+    public void Update_reports_only_the_invalid_field_and_keeps_the_values(string name, int minutes, int cents, string field)
+    {
+        var service = NewService();
+
+        var error = AssertInvalid(service.Update(name, minutes, cents));
+
+        Assert.Equal([field], Fields(error).Keys);
+        Assert.Equal("Haircut", service.Name.Value);
+        Assert.Equal(30, service.Duration.Minutes);
+        Assert.Equal(4500, service.Price.InCents);
+    }
+
+    [Fact]
+    public void Update_reports_every_field_error_at_once()
+    {
+        var error = AssertInvalid(NewService().Update(" ", 7, -1));
+
+        Assert.Equal(["durationMinutes", "name", "priceInCents"], Fields(error).Keys.Order());
+    }
+
+    [Fact]
+    public void Deactivate_and_Reactivate_are_idempotent()
+    {
+        var service = NewService();
+
+        Assert.True(service.Deactivate());
+        Assert.False(service.IsActive);
+        Assert.False(service.Deactivate());
+        Assert.False(service.IsActive);
+
+        Assert.True(service.Reactivate());
+        Assert.True(service.IsActive);
+        Assert.False(service.Reactivate());
+        Assert.True(service.IsActive);
+    }
+
+    [Fact]
+    public void Update_is_allowed_while_inactive_and_keeps_the_service_inactive()
+    {
+        var service = NewService();
+        service.Deactivate();
+
+        Assert.True(service.Update("Beard", 15, 100).IsSuccess);
+
+        Assert.False(service.IsActive);
+        Assert.Equal("Beard", service.Name.Value);
+    }
+
+    [Fact]
     public void The_limit_per_business_is_100() => Assert.Equal(100, Service.MaxPerBusiness);
 
     [Fact]
@@ -73,10 +160,27 @@ public class ServiceTests
         Assert.Equal("catalog.not_found.service", CatalogErrors.ServiceNotFound.Code);
     }
 
+    private static Service NewService()
+    {
+        Service.Create(Guid.NewGuid(), "Haircut", 30, 4500).TryGetValue(out var service);
+        return service!;
+    }
+
     private static CatalogException AssertInvalid(OperationResult.Result<Service> result)
     {
         Assert.False(result.IsSuccess);
-        var error = Assert.IsType<CatalogException>(result.Exception);
+        return AssertInvalid(result.Exception);
+    }
+
+    private static CatalogException AssertInvalid(OperationResult.Result result)
+    {
+        Assert.False(result.IsSuccess);
+        return AssertInvalid(result.Exception);
+    }
+
+    private static CatalogException AssertInvalid(Exception? exception)
+    {
+        var error = Assert.IsType<CatalogException>(exception);
         Assert.Equal("catalog.validation.service_invalid", error.Code);
         return error;
     }

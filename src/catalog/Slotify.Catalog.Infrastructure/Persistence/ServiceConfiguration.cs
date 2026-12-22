@@ -54,6 +54,7 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
             .HasConversion(
                 price => price.InCents,
                 value => ReadPrice(value));
+        service.Ignore(entity => entity.IsActive);
         service.Property<string>(CurrencyProperty)
             .HasColumnName("currency")
             .HasColumnType("char(3)")
