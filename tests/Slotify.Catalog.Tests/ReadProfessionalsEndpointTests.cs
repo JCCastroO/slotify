@@ -98,7 +98,7 @@ public class ReadProfessionalsEndpointTests(PostgresFixture postgres)
         var items = body.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal([beard, color, cut], items.Select(i => i.GetProperty("id").GetGuid()));
         Assert.Equal(["Beard", "Color", "Cut"], items.Select(i => i.GetProperty("name").GetString()));
-        Assert.Equal(["businessId", "id", "name"], items[0].EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "id", "isActive", "name"], items[0].EnumerateObject().Select(p => p.Name).Order());
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class ReadProfessionalsEndpointTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(["businessId", "id", "name", "serviceIds"], body.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "id", "isActive", "name", "serviceIds"], body.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(id, body.GetProperty("id").GetGuid());
         Assert.Equal(business, body.GetProperty("businessId").GetGuid());
         Assert.Equal("Maria Lima", body.GetProperty("name").GetString());

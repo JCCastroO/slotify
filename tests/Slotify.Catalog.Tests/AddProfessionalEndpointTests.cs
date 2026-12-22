@@ -103,7 +103,7 @@ public class AddProfessionalEndpointTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var id = body.GetProperty("id").GetGuid();
-        Assert.Equal(["businessId", "id", "name"], body.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "id", "isActive", "name"], body.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(businessId, body.GetProperty("businessId").GetGuid());
         Assert.Equal("Maria", body.GetProperty("name").GetString());
         Assert.Equal($"/v1/catalog/businesses/{businessId}/professionals/{id}", response.Headers.Location?.OriginalString);
@@ -147,7 +147,7 @@ public class AddProfessionalEndpointTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         Assert.Equal("catalog.not_found.business", (await ProblemAsync(foreign)).GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Created, own.StatusCode);
-        Assert.Equal(["businessId", "id", "name"], (await own.Content.ReadFromJsonAsync<JsonElement>()).EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "id", "isActive", "name"], (await own.Content.ReadFromJsonAsync<JsonElement>()).EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal([(brunosBusiness, "Maria")], await StoredAsync(connectionString));
     }
 

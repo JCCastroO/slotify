@@ -66,17 +66,17 @@ internal static class CatalogReadProfessionalsEndpoint
             : throw new BadHttpRequestException($"The {name} id is not a valid GUID.", StatusCodes.Status400BadRequest);
 
     private static ProfessionalResponse ToResponse(ProfessionalDetails professional) =>
-        new(professional.Id, professional.BusinessId, professional.Name);
+        new(professional.Id, professional.BusinessId, professional.Name, professional.IsActive);
 
     private static ProfessionalDetailResponse ToDetailResponse(ProfessionalDetails professional) =>
-        new(professional.Id, professional.BusinessId, professional.Name, professional.ServiceIds);
+        new(professional.Id, professional.BusinessId, professional.Name, professional.IsActive, professional.ServiceIds);
 
-    internal sealed record ProfessionalDetailResponse(Guid Id, Guid BusinessId, string Name, IReadOnlyCollection<Guid> ServiceIds)
+    internal sealed record ProfessionalDetailResponse(Guid Id, Guid BusinessId, string Name, bool IsActive, IReadOnlyCollection<Guid> ServiceIds)
     {
         public override string ToString() => nameof(ProfessionalDetailResponse);
     }
 
-    internal sealed record ProfessionalResponse(Guid Id, Guid BusinessId, string Name)
+    internal sealed record ProfessionalResponse(Guid Id, Guid BusinessId, string Name, bool IsActive)
     {
         public override string ToString() => nameof(ProfessionalResponse);
     }
