@@ -25,6 +25,8 @@ public static class CatalogModule
         builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<ICatalogUnitOfWork>(services => services.GetRequiredService<CatalogDbContext>());
 
+        builder.Services.AddScoped<ICatalogTransactions>(services => services.GetRequiredService<CatalogDbContext>());
+
         return builder;
     }
 

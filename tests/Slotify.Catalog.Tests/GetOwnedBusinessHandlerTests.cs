@@ -71,5 +71,8 @@ public class GetOwnedBusinessHandlerTests
 
         public Task<Business?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(business => business.Id == id));
+
+        public Task<Business?> GetOwnedForUpdateAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
+            Task.FromResult(Items.FirstOrDefault(business => business.Id == id && business.OwnerId == ownerId));
     }
 }

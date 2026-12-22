@@ -183,6 +183,9 @@ public class RegisterBusinessHandlerTests
 
         public Task<Business?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Added.FirstOrDefault(business => business.Id == id));
+
+        public Task<Business?> GetOwnedForUpdateAsync(Guid id, Guid ownerId, CancellationToken cancellationToken) =>
+            Task.FromResult(Added.FirstOrDefault(business => business.Id == id && business.OwnerId == ownerId));
     }
 
     private sealed class FakeUnitOfWork(FakeBusinessRepository repository) : ICatalogUnitOfWork
