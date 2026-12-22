@@ -12,6 +12,8 @@ internal sealed class CatalogMetrics
 
     public const string ServicesAddedName = "slotify.catalog.services_added";
 
+    public const string ProfessionalsAddedName = "slotify.catalog.professionals_added";
+
     public const string ServiceReadsName = "slotify.catalog.service_reads";
 
     public const string ServiceListsName = "slotify.catalog.service_lists";
@@ -23,6 +25,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> businessReads;
 
     private readonly Counter<long> servicesAdded;
+
+    private readonly Counter<long> professionalsAdded;
 
     private readonly Counter<long> serviceReads;
 
@@ -43,6 +47,10 @@ internal sealed class CatalogMetrics
             ServicesAddedName,
             unit: "{service}",
             description: "Service additions by outcome");
+        professionalsAdded = meter.CreateCounter<long>(
+            ProfessionalsAddedName,
+            unit: "{professional}",
+            description: "Professional additions by outcome");
         serviceReads = meter.CreateCounter<long>(
             ServiceReadsName,
             unit: "{read}",
@@ -68,6 +76,15 @@ internal sealed class CatalogMetrics
             ServiceAddOutcome.Invalid => "invalid",
             ServiceAddOutcome.Duplicate => "duplicate",
             ServiceAddOutcome.LimitReached => "limit_reached",
+            _ => "not_found",
+        }));
+
+    public void ProfessionalAdded(ProfessionalAddOutcome outcome) =>
+        professionalsAdded.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            ProfessionalAddOutcome.Success => "success",
+            ProfessionalAddOutcome.Invalid => "invalid",
+            ProfessionalAddOutcome.LimitReached => "limit_reached",
             _ => "not_found",
         }));
 
@@ -97,6 +114,14 @@ internal enum ServiceAddOutcome
     Success,
     Invalid,
     Duplicate,
+    LimitReached,
+    NotFound,
+}
+
+internal enum ProfessionalAddOutcome
+{
+    Success,
+    Invalid,
     LimitReached,
     NotFound,
 }
