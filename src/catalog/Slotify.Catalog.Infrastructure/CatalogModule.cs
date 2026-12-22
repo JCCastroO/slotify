@@ -22,6 +22,7 @@ public static class CatalogModule
             options.UseCatalogNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<CatalogDbContext>();
         builder.Services.AddScoped<IBusinessRepository, BusinessRepository>();
+        builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<ICatalogUnitOfWork>(services => services.GetRequiredService<CatalogDbContext>());
 
         return builder;

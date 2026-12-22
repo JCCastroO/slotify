@@ -12,11 +12,9 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
 
     public const string MigrationsHistoryTable = "__EFMigrationsHistory";
 
-    public const string UniqueOwnerNameIndex = "ux_businesses_owner_name";
-
-    public const string NameLengthCheck = "ck_businesses_name_length";
-
     public DbSet<Business> Businesses => Set<Business>();
+
+    public DbSet<Service> Services => Set<Service>();
 
     async Task<Result> ICatalogUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
@@ -25,10 +23,10 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
             await SaveChangesAsync(cancellationToken);
             return Result.Success();
         }
-        catch (DbUpdateException exception) when (IsBusinessNameTaken(exception))
+        catch (DbUpdateException exception) when (TryGetConflict(exception, out var conflict))
         {
             ChangeTracker.Clear();
-            return Result.Error(CatalogErrors.BusinessNameTaken);
+            return Result.Error(conflict);
         }
     }
 
@@ -36,42 +34,17 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.HasPostgresExtension("citext");
-
-        modelBuilder.Entity<Business>(business =>
-        {
-            business.ToTable("businesses", table => table.HasCheckConstraint(
-                NameLengthCheck,
-                $"char_length(name) BETWEEN 1 AND {BusinessName.MaxLength}"));
-            business.HasKey(entity => entity.Id).HasName("pk_businesses");
-            business.Property(entity => entity.Id).HasColumnName("id").ValueGeneratedNever();
-            business.Property(entity => entity.OwnerId).HasColumnName("owner_id").IsRequired();
-            business.Property(entity => entity.Name)
-                .HasColumnName("name")
-                .HasColumnType("citext")
-                .IsRequired()
-                .HasConversion(
-                    name => name.Value,
-                    value => ReadName(value));
-            business.Property(entity => entity.TimeZone)
-                .HasColumnName("time_zone")
-                .HasMaxLength(BusinessTimeZone.MaxLength)
-                .IsRequired()
-                .HasConversion(
-                    timeZone => timeZone.Value,
-                    value => ReadTimeZone(value));
-            business.HasIndex(entity => new { entity.OwnerId, entity.Name })
-                .IsUnique()
-                .HasDatabaseName(UniqueOwnerNameIndex);
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogDbContext).Assembly);
     }
 
-    private static BusinessName ReadName(string value) =>
-        BusinessName.Create(value).TryGetValue(out var name) ? name : throw new InvalidOperationException("Stored business name is invalid.");
+    private static bool TryGetConflict(DbUpdateException exception, out CatalogException conflict)
+    {
+        if (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres)
+        {
+            return UniqueViolationErrors.TryGet(postgres.ConstraintName, out conflict);
+        }
 
-    private static BusinessTimeZone ReadTimeZone(string value) =>
-        BusinessTimeZone.Create(value).TryGetValue(out var timeZone) ? timeZone : throw new InvalidOperationException("Stored time zone is invalid.");
-
-    private static bool IsBusinessNameTaken(DbUpdateException exception) =>
-        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres
-        && postgres.ConstraintName == UniqueOwnerNameIndex;
+        conflict = null!;
+        return false;
+    }
 }
