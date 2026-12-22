@@ -17,6 +17,11 @@ internal sealed class ServiceRepository(CatalogDbContext context) : IServiceRepo
             .ThenBy(service => service.Id)
             .ToListAsync(cancellationToken);
 
-    public Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
-        context.Services.CountAsync(service => service.BusinessId == businessId, cancellationToken);
+    public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        context.Services.CountAsync(service => service.BusinessId == businessId && service.IsActive, cancellationToken);
+
+    public Task<Service?> FindByNameAsync(Guid businessId, ServiceName name, CancellationToken cancellationToken) =>
+        context.Services.FirstOrDefaultAsync(
+            service => service.BusinessId == businessId && service.Name == name,
+            cancellationToken);
 }

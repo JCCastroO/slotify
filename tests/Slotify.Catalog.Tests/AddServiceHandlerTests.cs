@@ -280,11 +280,14 @@ public class AddServiceHandlerTests
         public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Service>>(Added);
 
-        public Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken)
+        public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken)
         {
             calls.Add("count");
             return Task.FromResult(Existing + Added.Count);
         }
+
+        public Task<Service?> FindByNameAsync(Guid businessId, ServiceName name, CancellationToken cancellationToken) =>
+            Task.FromResult(Added.FirstOrDefault(service => service.Name == name));
     }
 
     private sealed class FakeUnitOfWork(FakeServiceRepository repository) : ICatalogUnitOfWork
