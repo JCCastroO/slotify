@@ -28,6 +28,13 @@ public static class CatalogErrors
     public static CatalogException ServiceNotFound { get; } =
         new("catalog.not_found.service", "The service was not found.");
 
+    public static CatalogException ProfessionalLimitReached { get; } = new(
+        "catalog.conflict.professional_limit_reached",
+        $"The business reached the limit of {Professional.MaxPerBusiness} professionals.");
+
+    public static CatalogException ProfessionalNotFound { get; } =
+        new("catalog.not_found.professional", "The professional was not found.");
+
     public static string NameMessage =>
         $"The name must have between 1 and {BusinessName.MaxLength} characters and no control characters.";
 
@@ -44,4 +51,7 @@ public static class CatalogErrors
 
     public static CatalogException ServiceInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.service_invalid", "The service is not valid.", fieldErrors);
+
+    public static CatalogException ProfessionalInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("catalog.validation.professional_invalid", "The professional is not valid.", fieldErrors);
 }
