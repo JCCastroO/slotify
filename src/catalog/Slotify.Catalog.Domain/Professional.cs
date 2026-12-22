@@ -23,6 +23,8 @@ public sealed class Professional
 
     public ProfessionalName Name { get; private set; }
 
+    public bool IsActive { get; private set; } = true;
+
     public IReadOnlyCollection<Guid> ServiceIds => _services.Select(link => link.ServiceId).ToArray();
 
     public static Result<Professional> Register(Guid businessId, string? name)
@@ -34,8 +36,32 @@ public sealed class Professional
 
         return ProfessionalName.Create(name).TryGetValue(out var professionalName)
             ? Result.Success(new Professional(Guid.CreateVersion7(), businessId, professionalName))
-            : Result.Error<Professional>(CatalogErrors.ProfessionalInvalid(
-                new Dictionary<string, string[]> { ["name"] = [CatalogErrors.NameMessage] }));
+            : Result.Error<Professional>(InvalidName());
+    }
+
+    public Result Rename(string? name)
+    {
+        if (!ProfessionalName.Create(name).TryGetValue(out var professionalName))
+        {
+            return Result.Error(InvalidName());
+        }
+
+        Name = professionalName;
+        return Result.Success();
+    }
+
+    public bool Deactivate()
+    {
+        var changed = IsActive;
+        IsActive = false;
+        return changed;
+    }
+
+    public bool Reactivate()
+    {
+        var changed = !IsActive;
+        IsActive = true;
+        return changed;
     }
 
     public Result AssignService(Service service)
@@ -57,4 +83,7 @@ public sealed class Professional
     }
 
     public override string ToString() => $"{nameof(Professional)} {Id}";
+
+    private static CatalogException InvalidName() =>
+        CatalogErrors.ProfessionalInvalid(new Dictionary<string, string[]> { ["name"] = [CatalogErrors.NameMessage] });
 }
