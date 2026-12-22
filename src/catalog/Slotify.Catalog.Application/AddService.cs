@@ -5,7 +5,7 @@ using Slotify.Catalog.Domain;
 
 namespace Slotify.Catalog.Application;
 
-public sealed record AddedService(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency);
+public sealed record AddedService(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency, bool IsActive);
 
 public sealed record AddService(Guid OwnerId, Guid BusinessId, string? Name, int DurationMinutes, int PriceInCents)
     : IRequest<Result<AddedService>>
@@ -84,6 +84,7 @@ internal sealed class AddServiceHandler(
             service.Name.Value,
             service.Duration.Minutes,
             service.Price.InCents,
-            service.Price.Currency));
+            service.Price.Currency,
+            service.IsActive));
     }
 }

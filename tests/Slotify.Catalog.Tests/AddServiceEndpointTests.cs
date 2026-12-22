@@ -103,12 +103,13 @@ public class AddServiceEndpointTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var id = body.GetProperty("id").GetGuid();
-        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "name", "priceInCents"], body.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "isActive", "name", "priceInCents"], body.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(businessId, body.GetProperty("businessId").GetGuid());
         Assert.Equal("Haircut", body.GetProperty("name").GetString());
         Assert.Equal(30, body.GetProperty("durationMinutes").GetInt32());
         Assert.Equal(5000, body.GetProperty("priceInCents").GetInt32());
         Assert.Equal("BRL", body.GetProperty("currency").GetString());
+        Assert.True(body.GetProperty("isActive").GetBoolean());
         Assert.Equal($"/v1/catalog/businesses/{businessId}/services/{id}", response.Headers.Location?.OriginalString);
         Assert.Equal([(businessId, "Haircut", 30, 5000, "BRL")], await StoredAsync(connectionString));
     }
