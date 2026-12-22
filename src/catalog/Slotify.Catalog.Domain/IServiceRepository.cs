@@ -8,5 +8,7 @@ public interface IServiceRepository
 
     Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
 
-    Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
+    Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
+
+    Task<Service?> FindByNameAsync(Guid businessId, ServiceName name, CancellationToken cancellationToken);
 }

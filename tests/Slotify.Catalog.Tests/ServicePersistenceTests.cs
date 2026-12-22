@@ -43,6 +43,9 @@ public class ServicePersistenceTests(PostgresFixture postgres)
             ? service
             : throw new InvalidOperationException();
 
+    private static ServiceName AName(string value) =>
+        ServiceName.Create(value).TryGetValue(out var name) ? name : throw new InvalidOperationException();
+
     private static async Task<Result> SaveAsync(string connectionString, params Service[] services)
     {
         await using var context = NewContext(connectionString);
@@ -95,10 +98,10 @@ public class ServicePersistenceTests(PostgresFixture postgres)
         var list = await repository.ListByBusinessAsync(businessId, default);
 
         Assert.Equal(["Alfa", "Mid", "Zeta"], list.Select(service => service.Name.Value));
-        Assert.Equal(3, await repository.CountByBusinessAsync(businessId, default));
-        Assert.Equal(1, await repository.CountByBusinessAsync(otherId, default));
+        Assert.Equal(3, await repository.CountActiveByBusinessAsync(businessId, default));
+        Assert.Equal(1, await repository.CountActiveByBusinessAsync(otherId, default));
         Assert.Empty(await repository.ListByBusinessAsync(Guid.NewGuid(), default));
-        Assert.Equal(0, await repository.CountByBusinessAsync(Guid.NewGuid(), default));
+        Assert.Equal(0, await repository.CountActiveByBusinessAsync(Guid.NewGuid(), default));
     }
 
     [Fact]
@@ -141,6 +144,148 @@ public class ServicePersistenceTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task An_edit_is_saved()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString);
+        var service = AService(businessId, "Corte");
+        Assert.True((await SaveAsync(connectionString, service)).IsSuccess);
+
+        await using (var context = NewContext(connectionString))
+        {
+            var loaded = await new ServiceRepository(context).GetByIdAsync(service.Id, default);
+            Assert.True(loaded!.Update("Barba", 60, 9000).IsSuccess);
+            Assert.True((await ((ICatalogUnitOfWork)context).SaveChangesAsync(default)).IsSuccess);
+        }
+
+        await using var reload = NewContext(connectionString);
+        var edited = await new ServiceRepository(reload).GetByIdAsync(service.Id, default);
+        Assert.Equal("Barba", edited!.Name.Value);
+        Assert.Equal(60, edited.Duration.Minutes);
+        Assert.Equal(9000, edited.Price.InCents);
+        Assert.True(edited.IsActive);
+    }
+
+    [Fact]
+    public async Task The_active_flag_round_trips_and_a_stale_edit_does_not_undo_a_deactivation()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString);
+        var service = AService(businessId, "Corte");
+        Assert.True((await SaveAsync(connectionString, service)).IsSuccess);
+
+        await using var editing = NewContext(connectionString);
+        var stale = await new ServiceRepository(editing).GetByIdAsync(service.Id, default);
+        await using (var deactivating = NewContext(connectionString))
+        {
+            var loaded = await new ServiceRepository(deactivating).GetByIdAsync(service.Id, default);
+            Assert.True(loaded!.Deactivate());
+            Assert.True((await ((ICatalogUnitOfWork)deactivating).SaveChangesAsync(default)).IsSuccess);
+        }
+
+        Assert.True(stale!.Update("Barba", 60, 9000).IsSuccess);
+        Assert.True((await ((ICatalogUnitOfWork)editing).SaveChangesAsync(default)).IsSuccess);
+
+        await using var reload = NewContext(connectionString);
+        var final = await new ServiceRepository(reload).GetByIdAsync(service.Id, default);
+        Assert.False(final!.IsActive);
+        Assert.Equal("Barba", final.Name.Value);
+
+        Assert.True(final.Reactivate());
+        Assert.True((await ((ICatalogUnitOfWork)reload).SaveChangesAsync(default)).IsSuccess);
+        Assert.Equal("true", await Text(connectionString, "SELECT is_active::text FROM catalog.services"));
+    }
+
+    [Fact]
+    public async Task Renaming_to_a_name_used_by_an_inactive_service_gives_service_name_taken()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString);
+        var inactive = AService(businessId, "Corte");
+        inactive.Deactivate();
+        var other = AService(businessId, "Barba");
+        Assert.True((await SaveAsync(connectionString, inactive, other)).IsSuccess);
+
+        await using var context = NewContext(connectionString);
+        var loaded = await new ServiceRepository(context).GetByIdAsync(other.Id, default);
+        Assert.True(loaded!.Update("CORTE", 30, 5000).IsSuccess);
+        var result = await ((ICatalogUnitOfWork)context).SaveChangesAsync(default);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("catalog.conflict.service_name_taken", Assert.IsType<CatalogException>(result.Exception).Code);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task Only_active_services_are_counted()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString);
+        var inactive = AService(businessId, "Corte");
+        inactive.Deactivate();
+        Assert.True((await SaveAsync(connectionString, inactive, AService(businessId, "Barba"))).IsSuccess);
+
+        await using var context = NewContext(connectionString);
+        var repository = new ServiceRepository(context);
+
+        Assert.Equal(1, await repository.CountActiveByBusinessAsync(businessId, default));
+        Assert.Equal(2, (await repository.ListByBusinessAsync(businessId, default)).Count);
+    }
+
+    [Fact]
+    public async Task FindByName_is_case_insensitive_covers_inactive_and_is_scoped_to_the_business()
+    {
+        var connectionString = await MigratedDatabaseAsync();
+        var businessId = await ABusinessAsync(connectionString, "One");
+        var otherId = await ABusinessAsync(connectionString, "Two");
+        var inactive = AService(businessId, "Corte");
+        inactive.Deactivate();
+        Assert.True((await SaveAsync(connectionString, inactive)).IsSuccess);
+
+        await using var context = NewContext(connectionString);
+        var repository = new ServiceRepository(context);
+        var name = AName("cORTE");
+
+        Assert.Equal(inactive.Id, (await repository.FindByNameAsync(businessId, name, default))!.Id);
+        Assert.Null(await repository.FindByNameAsync(otherId, name, default));
+        Assert.Null(await repository.FindByNameAsync(businessId, AName("Barba"), default));
+    }
+
+    [Fact]
+    public async Task A_row_that_existed_before_the_migration_loads_as_active()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using (var context = NewContext(connectionString))
+        {
+            await context.GetService<IMigrator>().MigrateAsync(LastBeforeIsActive(context));
+            await context.Database.CloseConnectionAsync();
+        }
+
+        var businessId = Guid.NewGuid();
+        await Run(connectionString,
+            $"INSERT INTO catalog.businesses (id, owner_id, name, time_zone) VALUES ('{businessId}', '{Guid.NewGuid()}', 'Acme', 'America/Sao_Paulo')");
+        var serviceId = Guid.NewGuid();
+        await Run(connectionString,
+            "INSERT INTO catalog.services (id, business_id, name, duration_minutes, price_in_cents, currency) " +
+            $"VALUES ('{serviceId}', '{businessId}', 'Corte', 30, 100, 'BRL')");
+
+        await using var migrating = NewContext(connectionString);
+        await migrating.Database.MigrateAsync();
+
+        var loaded = await new ServiceRepository(migrating).GetByIdAsync(serviceId, default);
+        Assert.True(loaded!.IsActive);
+        Assert.Equal("true", await Text(connectionString, "SELECT is_active::text FROM catalog.services"));
+        Assert.Equal("NO", await Text(connectionString, Column("is_nullable", "is_active")));
+        Assert.Equal("true", await Text(connectionString, Column("column_default", "is_active")));
+    }
+
+    private static string LastBeforeIsActive(CatalogDbContext context)
+    {
+        var migrations = context.Database.GetMigrations().ToList();
+        return migrations[migrations.FindIndex(id => id.EndsWith("_AddServiceIsActive", StringComparison.Ordinal)) - 1];
+    }
+
+    [Fact]
     public async Task Migration_creates_the_columns_constraints_and_indexes()
     {
         var connectionString = await MigratedDatabaseAsync();
@@ -148,7 +293,7 @@ public class ServicePersistenceTests(PostgresFixture postgres)
         Assert.Equal("citext", await Text(connectionString, Column("udt_name", "name")));
         Assert.Equal("bpchar", await Text(connectionString, Column("udt_name", "currency")));
         Assert.Equal(3L, await Scalar(connectionString, Column("character_maximum_length", "currency")));
-        Assert.Equal(6L, await Scalar(connectionString,
+        Assert.Equal(7L, await Scalar(connectionString,
             "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'catalog' AND table_name = 'services' AND is_nullable = 'NO'"));
         Assert.Equal(1L, await Scalar(connectionString,
             "SELECT count(*) FROM pg_constraint WHERE conrelid = 'catalog.services'::regclass AND conname = 'fk_services_businesses' AND contype = 'f' AND confdeltype = 'r'"));

@@ -41,7 +41,7 @@ internal sealed class AddServiceHandler(
             return Result.Error<AddedService>(created.Exception!);
         }
 
-        if (await services.CountByBusinessAsync(business.Id, cancellationToken) >= Service.MaxPerBusiness)
+        if (await services.CountActiveByBusinessAsync(business.Id, cancellationToken) >= Service.MaxPerBusiness)
         {
             metrics.ServiceAdded(ServiceAddOutcome.LimitReached);
             logger.LogInformation("Service not added to business {BusinessId}: limit reached", business.Id);
