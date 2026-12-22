@@ -59,6 +59,96 @@ public class ProfessionalTests
         Assert.DoesNotContain("Ana", exception.Message);
     }
 
+    [Fact]
+    public void Register_leaves_the_professional_active() => Assert.True(AProfessional(Guid.NewGuid()).IsActive);
+
+    [Fact]
+    public void Rename_changes_the_name_but_not_identity()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+        var (id, businessId) = (professional.Id, professional.BusinessId);
+
+        Assert.True(professional.Rename(" Maria ").IsSuccess);
+
+        Assert.Equal("Maria", professional.Name.Value);
+        Assert.Equal(id, professional.Id);
+        Assert.Equal(businessId, professional.BusinessId);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Rename_reports_the_name_field_and_keeps_the_name_when_invalid(string? name)
+    {
+        var professional = AProfessional(Guid.NewGuid());
+
+        var result = professional.Rename(name);
+
+        Assert.False(result.IsSuccess);
+        var error = Assert.IsType<CatalogException>(result.Exception);
+        Assert.Equal("catalog.validation.professional_invalid", error.Code);
+        var fields = Assert.IsType<Dictionary<string, string[]>>(error.Data[CatalogException.FieldErrorsDataKey]);
+        Assert.Equal(["name"], fields.Keys);
+        Assert.Equal("Ana", professional.Name.Value);
+    }
+
+    [Fact]
+    public void Rename_rejects_a_name_over_the_maximum_length_and_keeps_the_name()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+
+        var result = professional.Rename(new string('a', ProfessionalName.MaxLength + 1));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Ana", professional.Name.Value);
+    }
+
+    [Fact]
+    public void Rename_does_not_reveal_the_name_in_the_error_message()
+    {
+        var result = AProfessional(Guid.NewGuid()).Rename(new string('x', ProfessionalName.MaxLength + 1));
+
+        Assert.DoesNotContain("xxx", result.Exception!.Message);
+    }
+
+    [Fact]
+    public void Deactivate_and_Reactivate_are_idempotent()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+
+        Assert.True(professional.Deactivate());
+        Assert.False(professional.IsActive);
+        Assert.False(professional.Deactivate());
+        Assert.False(professional.IsActive);
+
+        Assert.True(professional.Reactivate());
+        Assert.True(professional.IsActive);
+        Assert.False(professional.Reactivate());
+        Assert.True(professional.IsActive);
+    }
+
+    [Fact]
+    public void Rename_is_allowed_while_inactive_and_keeps_the_professional_inactive()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+        professional.Deactivate();
+
+        Assert.True(professional.Rename("Maria").IsSuccess);
+
+        Assert.False(professional.IsActive);
+        Assert.Equal("Maria", professional.Name.Value);
+    }
+
+    [Fact]
+    public void ToString_does_not_reveal_the_name_after_a_rename()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+        professional.Rename("Maria Souza");
+
+        Assert.DoesNotContain("Maria", professional.ToString());
+    }
+
     private static Professional AProfessional(Guid businessId) =>
         Professional.Register(businessId, "Ana").TryGetValue(out var professional) ? professional : throw new InvalidOperationException();
 

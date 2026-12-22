@@ -23,6 +23,7 @@ internal sealed class ProfessionalConfiguration : IEntityTypeConfiguration<Profe
             .HasConversion(
                 name => name.Value,
                 value => ReadName(value));
+        professional.Ignore(entity => entity.IsActive);
         professional.HasMany<ProfessionalService>("_services")
             .WithOne()
             .HasForeignKey(link => new { link.BusinessId, link.ProfessionalId })
