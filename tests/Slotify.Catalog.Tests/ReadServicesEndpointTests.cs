@@ -98,7 +98,7 @@ public class ReadServicesEndpointTests(PostgresFixture postgres)
         var items = body.GetProperty("items").EnumerateArray().ToList();
         Assert.Equal([beard, color, cut], items.Select(i => i.GetProperty("id").GetGuid()));
         Assert.Equal(["Beard", "Color", "Cut"], items.Select(i => i.GetProperty("name").GetString()));
-        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "name", "priceInCents"], items[0].EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "isActive", "name", "priceInCents"], items[0].EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(30, items[0].GetProperty("durationMinutes").GetInt32());
         Assert.Equal(5000, items[0].GetProperty("priceInCents").GetInt32());
         Assert.Equal("BRL", items[0].GetProperty("currency").GetString());
@@ -150,7 +150,7 @@ public class ReadServicesEndpointTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "name", "priceInCents"], body.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["businessId", "currency", "durationMinutes", "id", "isActive", "name", "priceInCents"], body.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(id, body.GetProperty("id").GetGuid());
         Assert.Equal(business, body.GetProperty("businessId").GetGuid());
         Assert.Equal("Haircut", body.GetProperty("name").GetString());

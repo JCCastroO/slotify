@@ -61,7 +61,7 @@ public class ReadServicesHandlerTests
         var result = await ListHandler().Handle(new ListServices(OwnerId, business.Id), default);
 
         Assert.True(result.TryGetValue(out var items));
-        Assert.Equal([new ServiceDetails(service.Id, business.Id, "Corte", 30, 5000, "BRL")], items);
+        Assert.Equal([new ServiceDetails(service.Id, business.Id, "Corte", 30, 5000, "BRL", true)], items);
         Assert.Equal("found", Outcome(lists));
     }
 
@@ -87,7 +87,7 @@ public class ReadServicesHandlerTests
         var result = await GetHandler().Handle(new GetService(OwnerId, business.Id, service.Id), default);
 
         Assert.True(result.TryGetValue(out var details));
-        Assert.Equal(new ServiceDetails(service.Id, business.Id, "Corte", 30, 5000, "BRL"), details);
+        Assert.Equal(new ServiceDetails(service.Id, business.Id, "Corte", 30, 5000, "BRL", true), details);
         Assert.Equal("found", Outcome(reads));
     }
 
