@@ -5,7 +5,7 @@ using Slotify.Catalog.Domain;
 
 namespace Slotify.Catalog.Application;
 
-public sealed record ServiceDetails(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency);
+public sealed record ServiceDetails(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency, bool IsActive);
 
 public sealed record ListServices(Guid OwnerId, Guid BusinessId) : IRequest<Result<IReadOnlyList<ServiceDetails>>>;
 
@@ -72,5 +72,6 @@ internal static class ServiceMapping
         service.Name.Value,
         service.Duration.Minutes,
         service.Price.InCents,
-        service.Price.Currency);
+        service.Price.Currency,
+        service.IsActive);
 }

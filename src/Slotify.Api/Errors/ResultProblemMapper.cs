@@ -14,6 +14,8 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
 
     public const string RetryAfterDataKey = "slotify.error.retry_after";
 
+    public const string ExistingServiceIdDataKey = "slotify.error.existing_service_id";
+
     public const string FallbackErrorCode = "api.unexpected.unknown";
 
     public const string UnexpectedTitle = "An unexpected error occurred.";
@@ -42,7 +44,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             "validation" => Validation(error!, code, http),
             "business" => Problem(StatusCodes.Status422UnprocessableEntity, "The request violates a business rule.", "15.5.21", error!.Message, code, http),
             "not_found" => Problem(StatusCodes.Status404NotFound, "The resource was not found.", "15.5.5", error!.Message, code, http),
-            "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http),
+            "conflict" => Problem(StatusCodes.Status409Conflict, "The request conflicts with the current state.", "15.5.10", error!.Message, code, http, error.Data[ExistingServiceIdDataKey] as Guid?),
             "unauthorized" => Unauthorized(error!, code, http),
             "rate_limited" => RateLimited(error!, code, http),
             _ => LoggedUnexpected(error!, code, http),
@@ -116,12 +118,18 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     private IResult Unexpected(string code, HttpContext http) =>
         Problem(StatusCodes.Status500InternalServerError, UnexpectedTitle, UnexpectedSection, UnexpectedDetail, code, http);
 
-    private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http) =>
-        ProblemOfType(status, title, RfcBase + section, detail, code, http);
+    private IResult Problem(int status, string title, string section, string detail, string code, HttpContext http, Guid? existingServiceId = null) =>
+        ProblemOfType(status, title, RfcBase + section, detail, code, http, existingServiceId);
 
-    private IResult ProblemOfType(int status, string title, string type, string detail, string code, HttpContext http)
+    private IResult ProblemOfType(int status, string title, string type, string detail, string code, HttpContext http, Guid? existingServiceId = null)
     {
         metrics.FailedResult(status, code);
+
+        var extensions = Extensions(code, http);
+        if (existingServiceId is { } existingId)
+        {
+            extensions["existingServiceId"] = existingId;
+        }
 
         return TypedResults.Problem(new ProblemDetails
         {
@@ -130,7 +138,7 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             Type = type,
             Detail = detail,
             Instance = http.Request.Path,
-            Extensions = Extensions(code, http),
+            Extensions = extensions,
         });
     }
 

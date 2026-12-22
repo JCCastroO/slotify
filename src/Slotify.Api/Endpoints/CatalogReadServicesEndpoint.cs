@@ -66,9 +66,9 @@ internal static class CatalogReadServicesEndpoint
             : throw new BadHttpRequestException($"The {name} id is not a valid GUID.", StatusCodes.Status400BadRequest);
 
     private static ServiceResponse ToResponse(ServiceDetails service) =>
-        new(service.Id, service.BusinessId, service.Name, service.DurationMinutes, service.PriceInCents, service.Currency);
+        new(service.Id, service.BusinessId, service.Name, service.DurationMinutes, service.PriceInCents, service.Currency, service.IsActive);
 
-    internal sealed record ServiceResponse(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency)
+    internal sealed record ServiceResponse(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency, bool IsActive)
     {
         public override string ToString() => nameof(ServiceResponse);
     }
