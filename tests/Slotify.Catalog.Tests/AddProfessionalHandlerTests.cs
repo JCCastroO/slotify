@@ -266,7 +266,7 @@ public class AddProfessionalHandlerTests
         public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Professional>>(Added);
 
-        public Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken)
+        public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken)
         {
             calls.Add("count");
             return Task.FromResult(Existing + Added.Count);

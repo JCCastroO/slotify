@@ -41,7 +41,7 @@ internal sealed class AddProfessionalHandler(
             return Result.Error<AddedProfessional>(registered.Exception!);
         }
 
-        if (await professionals.CountByBusinessAsync(business.Id, cancellationToken) >= Professional.MaxPerBusiness)
+        if (await professionals.CountActiveByBusinessAsync(business.Id, cancellationToken) >= Professional.MaxPerBusiness)
         {
             metrics.ProfessionalAdded(ProfessionalAddOutcome.LimitReached);
             logger.LogInformation("Professional not added to business {BusinessId}: limit reached", business.Id);

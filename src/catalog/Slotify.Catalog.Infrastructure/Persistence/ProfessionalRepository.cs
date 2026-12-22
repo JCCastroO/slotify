@@ -17,6 +17,6 @@ internal sealed class ProfessionalRepository(CatalogDbContext context) : IProfes
             .ThenBy(professional => professional.Id)
             .ToListAsync(cancellationToken);
 
-    public Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
-        context.Professionals.CountAsync(professional => professional.BusinessId == businessId, cancellationToken);
+    public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        context.Professionals.CountAsync(professional => professional.BusinessId == businessId && professional.IsActive, cancellationToken);
 }

@@ -8,5 +8,5 @@ public interface IProfessionalRepository
 
     Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
 
-    Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
+    Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
 }
