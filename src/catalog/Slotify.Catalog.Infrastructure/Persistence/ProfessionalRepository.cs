@@ -1,0 +1,22 @@
+using Microsoft.EntityFrameworkCore;
+using Slotify.Catalog.Domain;
+
+namespace Slotify.Catalog.Infrastructure.Persistence;
+
+internal sealed class ProfessionalRepository(CatalogDbContext context) : IProfessionalRepository
+{
+    public void Add(Professional professional) => context.Professionals.Add(professional);
+
+    public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        context.Professionals.FirstOrDefaultAsync(professional => professional.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        await context.Professionals
+            .Where(professional => professional.BusinessId == businessId)
+            .OrderBy(professional => professional.Name)
+            .ThenBy(professional => professional.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        context.Professionals.CountAsync(professional => professional.BusinessId == businessId, cancellationToken);
+}

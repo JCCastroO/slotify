@@ -17,6 +17,8 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
 
     public DbSet<Service> Services => Set<Service>();
 
+    public DbSet<Professional> Professionals => Set<Professional>();
+
     async Task<Result> ICatalogUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
