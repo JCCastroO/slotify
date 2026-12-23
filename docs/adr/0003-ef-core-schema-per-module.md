@@ -97,7 +97,7 @@ compatibility must be verified by the developer and pinned in
   Development, so migration spans are traced and exported. Verified against a standalone
   Aspire dashboard: the migration's Npgsql spans (history lookup, `DO $EF$`, `LOCK TABLE`,
   `INSERT INTO booking."__EFMigrationsHistory"`) arrived. Without the call they are lost
-  (covered by `StartupTelemetryTests`). `/health` stays filtered from tracing, so its
+  (covered by `StartupTelemetryTests`). `/health/live` and `/health/ready` are filtered from tracing (ADR 0013), so its
   Npgsql child spans are dropped by parent-based sampling; no HTTP endpoint touches the
   database yet. No dedicated EF Core OpenTelemetry package is used (the only one is
   prerelease/beta); Npgsql spans and metrics come from the Aspire integration and the

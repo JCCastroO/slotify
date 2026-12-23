@@ -219,8 +219,7 @@ public class RateLimitingTests(PostgresFixture postgres)
     }
 
     [Theory]
-    [InlineData("/health")]
-    [InlineData("/alive")]
+    [InlineData("/health/live")]
     [InlineData("/v1/booking/ping")]
     public async Task Other_endpoints_are_never_limited(string path)
     {

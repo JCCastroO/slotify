@@ -13,6 +13,10 @@ public static class SlotifyApplication
     public const string JwtSigningKeySetting = "Identity__Jwt__SigningKey";
     public const int JwtSigningKeyLength = 64;
 
+    public const string HealthEndpointName = "health";
+    public const string HealthPortSetting = "Health__InternalPort";
+    public const string ReadyPath = "/health/ready";
+
     public const string DefaultApiProjectPath = "../Slotify.Api/Slotify.Api.csproj";
 
     public static IResourceBuilder<DotnetProjectResource> AddSlotify(
@@ -36,7 +40,9 @@ public static class SlotifyApplication
             .WaitFor(database)
             .DisableForwardedHeaders()
             .WithExternalHttpEndpoints()
-            .WithHttpHealthCheck("/health")
+            .WithHttpEndpoint(name: HealthEndpointName, env: HealthPortSetting)
+            .WithEndpoint(HealthEndpointName, endpoint => endpoint.IsExternal = false)
+            .WithHttpHealthCheck(ReadyPath, endpointName: HealthEndpointName)
             .WithUrlForEndpoint("https", url =>
             {
                 url.Url = "/swagger";
