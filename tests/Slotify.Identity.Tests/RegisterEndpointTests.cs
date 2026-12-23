@@ -112,7 +112,7 @@ public class RegisterEndpointTests(PostgresFixture postgres)
         var (factory, connectionString) = await StartAsync();
         await using var disposable = factory;
         using var client = factory.CreateClient();
-        await client.GetAsync("/health");
+        await client.GetAsync("/health/live");
 
         var emails = Enumerable.Range(0, 16).Select(i => i % 2 == 0 ? "race@example.com" : "RACE@Example.com").ToList();
         var responses = await Task.WhenAll(emails.Select(email =>

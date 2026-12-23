@@ -1,6 +1,7 @@
 using Microsoft.OpenApi;
 using Slotify.Api.Endpoints;
 using Slotify.Api.Errors;
+using Slotify.Api.Health;
 using Slotify.Api.Networking;
 using Slotify.Api.RateLimiting;
 using Slotify.Booking.Infrastructure;
@@ -33,6 +34,8 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
 builder.Services.AddTrustedProxies();
+builder.Services.AddReadinessChecks();
+builder.ListenOnInternalHealthPort();
 builder.Services.AddRequestLimits();
 
 var app = builder.Build();
@@ -52,7 +55,8 @@ app.UseTrustedProxies();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-app.MapDefaultEndpoints();
+app.UseInternalHealthPort();
+app.MapHealthEndpoints();
 
 if (app.Environment.IsDevelopment())
 {
@@ -60,7 +64,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "Slotify API v1"));
 }
 
-app.UseHttpsRedirection();
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/health"),
+    branch => branch.UseHttpsRedirection());
 
 app.UseRateLimiter();
 

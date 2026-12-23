@@ -222,11 +222,10 @@ public class AuthenticationTests(PostgresFixture postgres)
     }
 
     [Theory]
-    [InlineData("/health")]
-    [InlineData("/alive")]
+    [InlineData("/health/live")]
     [InlineData("/swagger/v1/swagger.json")]
     [InlineData("/swagger/index.html")]
-    public async Task Health_and_swagger_work_without_a_token_in_development(string path)
+    public async Task Live_health_and_swagger_work_without_a_token_in_development(string path)
     {
         await using var factory = AuthTestHost.Create(Environments.Development, await postgres.CreateDatabaseAsync());
         using var client = factory.CreateClient();

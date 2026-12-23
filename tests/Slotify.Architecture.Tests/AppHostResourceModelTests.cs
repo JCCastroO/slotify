@@ -117,6 +117,19 @@ public class AppHostResourceModelTests
     }
 
     [Fact]
+    public void Api_health_check_targets_the_internal_ready_route()
+    {
+        var model = CreateModel();
+        var api = Assert.Single(model.Resources.OfType<DotnetProjectResource>());
+
+        var health = Assert.Single(api.Annotations.OfType<HealthCheckAnnotation>());
+        Assert.Contains(
+            api.Annotations.OfType<EndpointAnnotation>(),
+            endpoint => endpoint.Name == SlotifyApplication.HealthEndpointName && endpoint.UriScheme == "http");
+        Assert.Equal("api_health_/health/ready_200_check", health.Key);
+    }
+
+    [Fact]
     public void Redis_and_rabbitmq_are_not_part_of_the_model()
     {
         var model = CreateModel();
