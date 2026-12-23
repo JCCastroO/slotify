@@ -95,12 +95,12 @@ public class ServicePersistenceTests(PostgresFixture postgres)
 
         await using var context = NewContext(connectionString);
         var repository = new ServiceRepository(context);
-        var list = await repository.ListByBusinessAsync(businessId, default);
+        var list = await repository.ListByBusinessAsync(businessId, null, default);
 
         Assert.Equal(["Alfa", "Mid", "Zeta"], list.Select(service => service.Name.Value));
         Assert.Equal(3, await repository.CountActiveByBusinessAsync(businessId, default));
         Assert.Equal(1, await repository.CountActiveByBusinessAsync(otherId, default));
-        Assert.Empty(await repository.ListByBusinessAsync(Guid.NewGuid(), default));
+        Assert.Empty(await repository.ListByBusinessAsync(Guid.NewGuid(), null, default));
         Assert.Equal(0, await repository.CountActiveByBusinessAsync(Guid.NewGuid(), default));
     }
 
@@ -229,7 +229,7 @@ public class ServicePersistenceTests(PostgresFixture postgres)
         var repository = new ServiceRepository(context);
 
         Assert.Equal(1, await repository.CountActiveByBusinessAsync(businessId, default));
-        Assert.Equal(2, (await repository.ListByBusinessAsync(businessId, default)).Count);
+        Assert.Equal(2, (await repository.ListByBusinessAsync(businessId, null, default)).Count);
     }
 
     [Fact]

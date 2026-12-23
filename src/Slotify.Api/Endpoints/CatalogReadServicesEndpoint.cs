@@ -10,7 +10,7 @@ internal static class CatalogReadServicesEndpoint
 {
     public static IEndpointRouteBuilder MapCatalogReadServices(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/v1/catalog/businesses/{businessId}/services", async (string businessId, ICurrentUser currentUser, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
+        app.MapGet("/v1/catalog/businesses/{businessId}/services", async (string businessId, string? isActive, ICurrentUser currentUser, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
             {
                 if (currentUser.UserId is not { } ownerId)
                 {
@@ -19,12 +19,12 @@ internal static class CatalogReadServicesEndpoint
                 }
 
                 var parsedBusinessId = ParseId(businessId, "business");
-                return (await sender.Send(new ListServices(ownerId, parsedBusinessId), cancellationToken))
+                return (await sender.Send(new ListServices(ownerId, parsedBusinessId, ParseIsActive(isActive)), cancellationToken))
                     .ToHttpResult(http, services => TypedResults.Ok(new ServiceListResponse(services.Select(ToResponse).ToList())));
             })
             .WithName("CatalogListServices")
             .WithSummary("Lists all services of a business owned by the signed-in user.")
-            .WithDescription("Returns every service ordered by name then id, with no pagination: a business holds at most 100 services. Returns 404 catalog.not_found.business both when the business does not exist and when it belongs to another owner. A malformed id returns 400.")
+            .WithDescription("Returns every service ordered by name then id, with no pagination: a business holds at most 100 services. Returns 404 catalog.not_found.business both when the business does not exist and when it belongs to another owner. Accepts an optional isActive=true or isActive=false query parameter to return only active or only inactive items; without it every item is returned. A malformed id or an isActive value other than true or false returns 400.")
             .RequireAuthorization(AuthorizationPolicies.Owner)
             .Produces<ServiceListResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -59,6 +59,13 @@ internal static class CatalogReadServicesEndpoint
 
         return app;
     }
+
+    private static bool? ParseIsActive(string? value) =>
+        value is null
+            ? null
+            : bool.TryParse(value, out var isActive)
+                ? isActive
+                : throw new BadHttpRequestException("The isActive filter must be true or false.", StatusCodes.Status400BadRequest);
 
     private static Guid ParseId(string value, string name) =>
         Guid.TryParse(value, out var id)

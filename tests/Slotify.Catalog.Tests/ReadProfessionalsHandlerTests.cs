@@ -142,8 +142,8 @@ public class ReadProfessionalsHandlerTests
         public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(professional => professional.Id == id));
 
-        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Professional>>(Items.Where(professional => professional.BusinessId == businessId).ToList());
+        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Professional>>(Items.Where(professional => professional.BusinessId == businessId && (isActive is null || professional.IsActive == isActive)).ToList());
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

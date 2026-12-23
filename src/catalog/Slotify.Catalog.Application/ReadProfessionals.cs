@@ -7,7 +7,7 @@ namespace Slotify.Catalog.Application;
 
 public sealed record ProfessionalDetails(Guid Id, Guid BusinessId, string Name, bool IsActive, IReadOnlyCollection<Guid> ServiceIds);
 
-public sealed record ListProfessionals(Guid OwnerId, Guid BusinessId) : IRequest<Result<IReadOnlyList<ProfessionalDetails>>>;
+public sealed record ListProfessionals(Guid OwnerId, Guid BusinessId, bool? IsActive = null) : IRequest<Result<IReadOnlyList<ProfessionalDetails>>>;
 
 public sealed record GetProfessional(Guid OwnerId, Guid BusinessId, Guid ProfessionalId) : IRequest<Result<ProfessionalDetails>>;
 
@@ -27,7 +27,7 @@ internal sealed class ListProfessionalsHandler(
             return Result.Error<IReadOnlyList<ProfessionalDetails>>(CatalogErrors.BusinessNotFound);
         }
 
-        var items = await professionals.ListByBusinessAsync(business.Id, cancellationToken);
+        var items = await professionals.ListByBusinessAsync(business.Id, request.IsActive, cancellationToken);
         metrics.ProfessionalListed(ReadOutcome.Found);
         logger.LogInformation("Listed {Count} professionals of business {BusinessId}", items.Count, business.Id);
         return Result.Success<IReadOnlyList<ProfessionalDetails>>(items.Select(ProfessionalMapping.ToDetails).ToList());

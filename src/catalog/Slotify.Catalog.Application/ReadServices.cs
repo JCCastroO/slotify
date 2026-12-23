@@ -7,7 +7,7 @@ namespace Slotify.Catalog.Application;
 
 public sealed record ServiceDetails(Guid Id, Guid BusinessId, string Name, int DurationMinutes, int PriceInCents, string Currency, bool IsActive);
 
-public sealed record ListServices(Guid OwnerId, Guid BusinessId) : IRequest<Result<IReadOnlyList<ServiceDetails>>>;
+public sealed record ListServices(Guid OwnerId, Guid BusinessId, bool? IsActive = null) : IRequest<Result<IReadOnlyList<ServiceDetails>>>;
 
 public sealed record GetService(Guid OwnerId, Guid BusinessId, Guid ServiceId) : IRequest<Result<ServiceDetails>>;
 
@@ -27,7 +27,7 @@ internal sealed class ListServicesHandler(
             return Result.Error<IReadOnlyList<ServiceDetails>>(CatalogErrors.BusinessNotFound);
         }
 
-        var items = await services.ListByBusinessAsync(business.Id, cancellationToken);
+        var items = await services.ListByBusinessAsync(business.Id, request.IsActive, cancellationToken);
         metrics.ServiceListed(ReadOutcome.Found);
         logger.LogInformation("Listed {Count} services of business {BusinessId}", items.Count, business.Id);
         return Result.Success<IReadOnlyList<ServiceDetails>>(items.Select(ServiceMapping.ToDetails).ToList());

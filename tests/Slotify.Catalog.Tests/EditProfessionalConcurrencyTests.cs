@@ -112,8 +112,8 @@ public class EditProfessionalConcurrencyTests(PostgresFixture postgres)
             return professional;
         }
 
-        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
-            inner.ListByBusinessAsync(businessId, cancellationToken);
+        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
+            inner.ListByBusinessAsync(businessId, isActive, cancellationToken);
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
             inner.CountActiveByBusinessAsync(businessId, cancellationToken);
