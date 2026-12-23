@@ -10,11 +10,14 @@ internal static class HealthEndpoints
 {
     public const string ReadyTag = "ready";
 
+    private const string DefaultUrl = "http://localhost:5000";
+
     private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(3);
 
     public static IServiceCollection AddReadinessChecks(this IServiceCollection services)
     {
         services.AddOptions<HealthOptions>().BindConfiguration(HealthOptions.SectionName);
+        services.AddHostedService<ReadinessChecksGuard>();
         services.AddOptions<HealthCheckServiceOptions>().Configure(options =>
         {
             foreach (var registration in options.Registrations.Where(IsDatabaseCheck))
@@ -28,9 +31,28 @@ internal static class HealthEndpoints
 
     public static WebApplicationBuilder ListenOnInternalHealthPort(this WebApplicationBuilder builder)
     {
-        if (builder.Configuration.GetSection(HealthOptions.SectionName).Get<HealthOptions>()?.InternalPort is { } port)
+        if (builder.Configuration.GetSection(HealthOptions.SectionName).Get<HealthOptions>()?.InternalPort is not { } port)
         {
-            builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(port));
+            return builder;
+        }
+
+        var internalUrl = $"http://*:{port}";
+        var configuration = builder.Configuration;
+        if (configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
+        {
+            configuration["Kestrel:Endpoints:Health:Url"] = internalUrl;
+        }
+        else if (!string.IsNullOrWhiteSpace(configuration[WebHostDefaults.ServerUrlsKey]))
+        {
+            builder.WebHost.UseUrls($"{configuration[WebHostDefaults.ServerUrlsKey]};{internalUrl}");
+        }
+        else if (!string.IsNullOrWhiteSpace(configuration["HTTP_PORTS"]) || !string.IsNullOrWhiteSpace(configuration["HTTPS_PORTS"]))
+        {
+            configuration["HTTP_PORTS"] = string.Join(';', new[] { configuration["HTTP_PORTS"], port.ToString() }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        }
+        else
+        {
+            builder.WebHost.UseUrls($"{DefaultUrl};{internalUrl}");
         }
 
         return builder;
@@ -77,7 +99,7 @@ internal static class HealthEndpoints
 
     private static Task WriteStatusAsync(HttpContext context, HealthReport report, bool countFailure)
     {
-        if (countFailure && report.Status != HealthStatus.Healthy)
+        if (countFailure && report.Status == HealthStatus.Unhealthy)
         {
             context.RequestServices.GetRequiredService<ApiMetrics>().ReadinessFailed();
         }
@@ -85,4 +107,14 @@ internal static class HealthEndpoints
         context.Response.ContentType = "text/plain";
         return context.Response.WriteAsync(report.Status.ToString());
     }
+}
+
+internal sealed class ReadinessChecksGuard(IOptions<HealthCheckServiceOptions> options) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken) =>
+        options.Value.Registrations.Any(registration => registration.Tags.Contains(HealthEndpoints.ReadyTag))
+            ? Task.CompletedTask
+            : throw new InvalidOperationException("No readiness check is registered: /health/ready would report ready without touching the database.");
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

@@ -65,7 +65,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseWhen(
-    context => !context.Request.Path.StartsWithSegments("/health"),
+    context => !context.Request.Path.StartsWithSegments(Extensions.HealthPathPrefix),
     branch => branch.UseHttpsRedirection());
 
 app.UseRateLimiter();

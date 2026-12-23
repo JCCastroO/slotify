@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Testcontainers.PostgreSql;
 
@@ -91,7 +93,14 @@ public class HealthEndpointTests(PostgresFixture postgres)
     [Fact]
     public async Task Ready_is_not_rate_limited()
     {
-        await using var factory = Internal(Environments.Production, await postgres.CreateDatabaseAsync());
+        await using var factory = Internal(Environments.Production, "Host=127.0.0.1;Port=1;Database=unused")
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.Configure<HealthCheckServiceOptions>(options =>
+                {
+                    options.Registrations.Clear();
+                    options.Registrations.Add(new HealthCheckRegistration(
+                        "stub", _ => new StubHealthCheck(), failureStatus: null, tags: ["ready"]));
+                })));
         using var client = factory.CreateClient();
 
         for (var i = 0; i < 30; i++)
@@ -99,6 +108,41 @@ public class HealthEndpointTests(PostgresFixture postgres)
             var response = await client.SendAsync(InternalRequest(Ready));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task Every_module_db_context_has_a_ready_check()
+    {
+        await using var factory = ApiFactory.Create(Environments.Production);
+        _ = factory.CreateClient();
+
+        var names = factory.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations
+            .Where(registration => registration.Tags.Contains("ready"))
+            .Select(registration => registration.Name)
+            .ToList();
+
+        foreach (var context in new[] { "BookingDbContext", "CatalogDbContext", "PaymentsDbContext", "NotificationsDbContext", "IdentityDbContext" })
+        {
+            Assert.Single(names, name => name.EndsWith(context, StringComparison.Ordinal));
+        }
+
+        Assert.Equal(5, names.Count);
+    }
+
+    [Fact]
+    public async Task Startup_fails_when_no_ready_check_is_registered()
+    {
+        await using var factory = ApiFactory.Create(Environments.Production)
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.Configure<HealthCheckServiceOptions>(options => options.Registrations.Clear())));
+
+        Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+    }
+
+    private sealed class StubHealthCheck : IHealthCheck
+    {
+        public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(HealthCheckResult.Healthy());
     }
 
     [Fact]

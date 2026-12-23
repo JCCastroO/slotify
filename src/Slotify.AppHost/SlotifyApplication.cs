@@ -41,6 +41,7 @@ public static class SlotifyApplication
             .DisableForwardedHeaders()
             .WithExternalHttpEndpoints()
             .WithHttpEndpoint(name: HealthEndpointName, env: HealthPortSetting)
+            .WithEndpoint(HealthEndpointName, endpoint => endpoint.IsExternal = false)
             .WithHttpHealthCheck(ReadyPath, endpointName: HealthEndpointName)
             .WithUrlForEndpoint("https", url =>
             {

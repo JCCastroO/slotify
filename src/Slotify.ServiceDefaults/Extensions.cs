@@ -13,6 +13,7 @@ namespace Microsoft.Extensions.Hosting;
 // To learn more about using this project, see https://aka.ms/aspire/service-defaults
 public static class Extensions
 {
+    public const string HealthPathPrefix = "/health";
     public const string LivePath = "/health/live";
     public const string ReadyPath = "/health/ready";
     public const string LiveTag = "live";

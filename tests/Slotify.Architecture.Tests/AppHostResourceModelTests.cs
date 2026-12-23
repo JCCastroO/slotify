@@ -125,7 +125,7 @@ public class AppHostResourceModelTests
         var health = Assert.Single(api.Annotations.OfType<HealthCheckAnnotation>());
         Assert.Contains(
             api.Annotations.OfType<EndpointAnnotation>(),
-            endpoint => endpoint.Name == SlotifyApplication.HealthEndpointName && endpoint.UriScheme == "http");
+            endpoint => endpoint.Name == SlotifyApplication.HealthEndpointName && endpoint.UriScheme == "http" && !endpoint.IsExternal);
         Assert.Equal("api_health_/health/ready_200_check", health.Key);
     }
 

@@ -23,7 +23,7 @@ internal sealed class ApiMetrics
         var meter = meterFactory.Create(MeterName);
         failedResults = meter.CreateCounter<long>(FailedResultsName, unit: "{result}", description: "Failed results mapped to ProblemDetails");
         rateLimited = meter.CreateCounter<long>(RateLimitedName, unit: "{request}", description: "Requests rejected by the request limit");
-        readinessFailures = meter.CreateCounter<long>(ReadinessFailuresName, unit: "{failure}", description: "Readiness probes that reported the database as not ready");
+        readinessFailures = meter.CreateCounter<long>(ReadinessFailuresName, unit: "{failure}", description: "Readiness probes answered with 503 because the database is not ready");
     }
 
     public void ReadinessFailed() => readinessFailures.Add(1);
