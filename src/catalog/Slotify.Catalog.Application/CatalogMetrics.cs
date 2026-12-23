@@ -25,6 +25,8 @@ internal sealed class CatalogMetrics
 
     public const string ServiceAssignmentsName = "slotify.catalog.service_assignments";
 
+    public const string ServiceUnassignmentsName = "slotify.catalog.service_unassignments";
+
     public const string ServicesEditedName = "slotify.catalog.services_edited";
 
     public const string ServicesStatusChangedName = "slotify.catalog.services_status_changed";
@@ -62,6 +64,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> professionalLists;
 
     private readonly Counter<long> serviceAssignments;
+
+    private readonly Counter<long> serviceUnassignments;
 
     public CatalogMetrics(IMeterFactory meterFactory)
     {
@@ -102,6 +106,10 @@ internal sealed class CatalogMetrics
             ServiceAssignmentsName,
             unit: "{assignment}",
             description: "Service assignments to professionals by outcome");
+        serviceUnassignments = meter.CreateCounter<long>(
+            ServiceUnassignmentsName,
+            unit: "{unassignment}",
+            description: "Service unassignments from professionals by outcome");
         servicesEdited = meter.CreateCounter<long>(
             ServicesEditedName,
             unit: "{service}",
@@ -149,6 +157,14 @@ internal sealed class CatalogMetrics
             ServiceAssignmentOutcome.Success => "success",
             ServiceAssignmentOutcome.AlreadyAssigned => "already_assigned",
             ServiceAssignmentOutcome.Inactive => "inactive",
+            _ => "not_found",
+        }));
+
+    public void ServiceUnassigned(ServiceUnassignmentOutcome outcome) =>
+        serviceUnassignments.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            ServiceUnassignmentOutcome.Success => "success",
+            ServiceUnassignmentOutcome.NotAssigned => "not_assigned",
             _ => "not_found",
         }));
 
@@ -269,6 +285,13 @@ internal enum ServiceAssignmentOutcome
     Success,
     AlreadyAssigned,
     Inactive,
+    NotFound,
+}
+
+internal enum ServiceUnassignmentOutcome
+{
+    Success,
+    NotAssigned,
     NotFound,
 }
 

@@ -198,6 +198,44 @@ public class ProfessionalTests
     }
 
     [Fact]
+    public void UnassignService_removes_an_assigned_service_and_reports_it()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var kept = AService(businessId, "Cut");
+        var removed = AService(businessId, "Beard");
+        professional.AssignService(kept);
+        professional.AssignService(removed);
+
+        Assert.True(professional.UnassignService(removed.Id));
+
+        Assert.Equal([kept.Id], professional.ServiceIds);
+    }
+
+    [Fact]
+    public void UnassignService_is_a_no_op_when_not_assigned()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+
+        Assert.False(professional.UnassignService(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void UnassignService_works_when_professional_and_service_are_inactive()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var service = AService(businessId);
+        professional.AssignService(service);
+        service.Deactivate();
+        professional.Deactivate();
+
+        Assert.True(professional.UnassignService(service.Id));
+
+        Assert.Empty(professional.ServiceIds);
+    }
+
+    [Fact]
     public void AssignService_rejects_a_service_of_another_business_as_not_found()
     {
         var professional = AProfessional(Guid.NewGuid());

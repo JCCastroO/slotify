@@ -92,6 +92,8 @@ public sealed class Professional
         return Result.Success();
     }
 
+    public bool UnassignService(Guid serviceId) => _services.RemoveAll(link => link.ServiceId == serviceId) > 0;
+
     public override string ToString() => $"{nameof(Professional)} {Id}";
 
     private static CatalogException InvalidName() =>

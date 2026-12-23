@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using OperationResult;
@@ -31,7 +32,15 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
             ChangeTracker.Clear();
             return Result.Error(conflict);
         }
+        catch (DbUpdateConcurrencyException exception) when (exception.Entries.Count > 0 && exception.Entries.All(IsRemovedLink))
+        {
+            ChangeTracker.Clear();
+            return Result.Error(CatalogErrors.ServiceAlreadyUnassigned);
+        }
     }
+
+    private static bool IsRemovedLink(EntityEntry entry) =>
+        entry is { Entity: ProfessionalService, State: EntityState.Deleted };
 
     async Task<ICatalogTransaction> ICatalogTransactions.BeginAsync(CancellationToken cancellationToken) =>
         new CatalogTransaction(await Database.BeginTransactionAsync(cancellationToken));
