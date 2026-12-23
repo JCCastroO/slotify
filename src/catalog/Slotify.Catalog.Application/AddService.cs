@@ -23,7 +23,12 @@ internal sealed class AddServiceHandler(
 {
     public async Task<Result<AddedService>> Handle(AddService request, CancellationToken cancellationToken)
     {
-        var result = await AddAsync(request, cancellationToken);
+        var result = await transactions.ExecuteAsync(
+            ct => AddAsync(request, ct),
+            VerifyAddedAsync,
+            cancellationToken);
+
+        Record(request, result);
         if (result.IsSuccess)
         {
             return result;
@@ -33,30 +38,25 @@ internal sealed class AddServiceHandler(
         return ReferenceEquals(error, result.Exception) ? result : Result.Error<AddedService>(error);
     }
 
+    private async Task<bool> VerifyAddedAsync(AddedService added, CancellationToken cancellationToken) =>
+        await services.GetByIdAsync(added.Id, cancellationToken) is not null;
+
     private async Task<Result<AddedService>> AddAsync(AddService request, CancellationToken cancellationToken)
     {
-        await using var transaction = await transactions.BeginAsync(cancellationToken);
-
         var business = await businesses.GetOwnedForUpdateAsync(request.BusinessId, request.OwnerId, cancellationToken);
         if (business is null)
         {
-            metrics.ServiceAdded(ServiceAddOutcome.NotFound);
-            logger.LogInformation("Service not added: business {BusinessId} not found for owner {OwnerId}", request.BusinessId, request.OwnerId);
             return Result.Error<AddedService>(CatalogErrors.BusinessNotFound);
         }
 
         var created = Service.Create(business.Id, request.Name, request.DurationMinutes, request.PriceInCents);
         if (!created.TryGetValue(out var service))
         {
-            metrics.ServiceAdded(ServiceAddOutcome.Invalid);
-            logger.LogInformation("Service not added to business {BusinessId}: invalid fields", business.Id);
             return Result.Error<AddedService>(created.Exception!);
         }
 
         if (await services.CountActiveByBusinessAsync(business.Id, cancellationToken) >= Service.MaxPerBusiness)
         {
-            metrics.ServiceAdded(ServiceAddOutcome.LimitReached);
-            logger.LogInformation("Service not added to business {BusinessId}: limit reached", business.Id);
             return Result.Error<AddedService>(CatalogErrors.ServiceLimitReached);
         }
 
@@ -65,19 +65,9 @@ internal sealed class AddServiceHandler(
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
         {
-            if (ReferenceEquals(saved.Exception, CatalogErrors.ServiceNameTaken))
-            {
-                metrics.ServiceAdded(ServiceAddOutcome.Duplicate);
-                logger.LogInformation("Service not added to business {BusinessId}: name already taken", business.Id);
-            }
-
             return Result.Error<AddedService>(saved.Exception!);
         }
 
-        await transaction.CommitAsync(cancellationToken);
-
-        metrics.ServiceAdded(ServiceAddOutcome.Success);
-        logger.LogInformation("Service {ServiceId} added to business {BusinessId}", service.Id, business.Id);
         return Result.Success(new AddedService(
             service.Id,
             service.BusinessId,
@@ -86,5 +76,37 @@ internal sealed class AddServiceHandler(
             service.Price.InCents,
             service.Price.Currency,
             service.IsActive));
+    }
+
+    private void Record(AddService request, Result<AddedService> result)
+    {
+        if (result.TryGetValue(out var added))
+        {
+            metrics.ServiceAdded(ServiceAddOutcome.Success);
+            logger.LogInformation("Service {ServiceId} added to business {BusinessId}", added.Id, added.BusinessId);
+            return;
+        }
+
+        var error = result.Exception;
+        if (ReferenceEquals(error, CatalogErrors.BusinessNotFound))
+        {
+            metrics.ServiceAdded(ServiceAddOutcome.NotFound);
+            logger.LogInformation("Service not added: business {BusinessId} not found for owner {OwnerId}", request.BusinessId, request.OwnerId);
+        }
+        else if (error is CatalogException { Category: "validation" })
+        {
+            metrics.ServiceAdded(ServiceAddOutcome.Invalid);
+            logger.LogInformation("Service not added to business {BusinessId}: invalid fields", request.BusinessId);
+        }
+        else if (ReferenceEquals(error, CatalogErrors.ServiceLimitReached))
+        {
+            metrics.ServiceAdded(ServiceAddOutcome.LimitReached);
+            logger.LogInformation("Service not added to business {BusinessId}: limit reached", request.BusinessId);
+        }
+        else if (ReferenceEquals(error, CatalogErrors.ServiceNameTaken))
+        {
+            metrics.ServiceAdded(ServiceAddOutcome.Duplicate);
+            logger.LogInformation("Service not added to business {BusinessId}: name already taken", request.BusinessId);
+        }
     }
 }

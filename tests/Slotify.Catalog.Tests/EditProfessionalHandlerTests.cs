@@ -210,7 +210,6 @@ public class EditProfessionalHandlerTests
         collection.AddSingleton<IBusinessRepository>(new FakeBusinesses(business));
         collection.AddSingleton<IProfessionalRepository>(professionals);
         collection.AddSingleton<ICatalogUnitOfWork>(unitOfWork);
-        collection.AddSingleton<ICatalogTransactions>(new NoTransactions());
         await using var provider = collection.BuildServiceProvider();
 
         var result = await provider.GetRequiredService<MediatR.IMediator>().Send(Command());
@@ -258,11 +257,6 @@ public class EditProfessionalHandlerTests
             SaveCalls++;
             return Task.FromResult(Outcome);
         }
-    }
-
-    private sealed class NoTransactions : ICatalogTransactions
-    {
-        public Task<ICatalogTransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class CapturingLogger : ILogger<EditProfessionalHandler>

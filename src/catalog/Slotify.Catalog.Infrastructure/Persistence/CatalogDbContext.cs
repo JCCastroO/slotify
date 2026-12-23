@@ -42,8 +42,47 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
     private static bool IsRemovedLink(EntityEntry entry) =>
         entry is { Entity: ProfessionalService, State: EntityState.Deleted };
 
-    async Task<ICatalogTransaction> ICatalogTransactions.BeginAsync(CancellationToken cancellationToken) =>
-        new CatalogTransaction(await Database.BeginTransactionAsync(cancellationToken));
+    Task<Result<T>> ICatalogTransactions.ExecuteAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> work,
+        Func<T, CancellationToken, Task<bool>>? verifySucceeded,
+        CancellationToken cancellationToken) =>
+        Database.CreateExecutionStrategy().ExecuteAsync(
+            new ExecutionState<T>(work, verifySucceeded),
+            RunAttemptAsync,
+            VerifyCommitAsync,
+            cancellationToken);
+
+    private async Task<Result<T>> RunAttemptAsync<T>(ExecutionState<T> state, CancellationToken cancellationToken)
+    {
+        ChangeTracker.Clear();
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+
+        var result = await state.Work(cancellationToken);
+        if (!result.IsSuccess)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            ChangeTracker.Clear();
+            return result;
+        }
+
+        state.Result = result;
+        state.CommitFailed = true;
+        await transaction.CommitAsync(cancellationToken);
+        state.CommitFailed = false;
+        return result;
+    }
+
+    private async Task<ExecutionResult<Result<T>>> VerifyCommitAsync<T>(ExecutionState<T> state, CancellationToken cancellationToken)
+    {
+        if (!state.CommitFailed || state.VerifySucceeded is null || !state.Result.TryGetValue(out var value))
+        {
+            return new ExecutionResult<Result<T>>(false, default);
+        }
+
+        ChangeTracker.Clear();
+        var succeeded = await state.VerifySucceeded(value, cancellationToken);
+        return new ExecutionResult<Result<T>>(succeeded, succeeded ? state.Result : default);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,10 +102,16 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
         return false;
     }
 
-    private sealed class CatalogTransaction(IDbContextTransaction transaction) : ICatalogTransaction
+    private sealed class ExecutionState<T>(
+        Func<CancellationToken, Task<Result<T>>> work,
+        Func<T, CancellationToken, Task<bool>>? verifySucceeded)
     {
-        public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);
+        public Func<CancellationToken, Task<Result<T>>> Work => work;
 
-        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+        public Func<T, CancellationToken, Task<bool>>? VerifySucceeded => verifySucceeded;
+
+        public Result<T> Result { get; set; }
+
+        public bool CommitFailed { get; set; }
     }
 }

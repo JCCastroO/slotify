@@ -17,32 +17,37 @@ internal sealed class ReactivateProfessionalHandler(
 {
     public async Task<Result> Handle(ReactivateProfessional request, CancellationToken cancellationToken)
     {
-        await using var transaction = await transactions.BeginAsync(cancellationToken);
+        var result = await transactions.ExecuteAsync(
+            ct => ReactivateAsync(request, ct),
+            verifySucceeded: null,
+            cancellationToken);
 
+        Record(request, result);
+        return result.IsSuccess ? Result.Success() : Result.Error(result.Exception!);
+    }
+
+    private async Task<Result<ReactivationOutcome>> ReactivateAsync(ReactivateProfessional request, CancellationToken cancellationToken)
+    {
         var business = await businesses.GetOwnedForUpdateAsync(request.BusinessId, request.OwnerId, cancellationToken);
         if (business is null)
         {
-            return NotFound(CatalogErrors.BusinessNotFound, "business", request.BusinessId);
+            return Result.Error<ReactivationOutcome>(CatalogErrors.BusinessNotFound);
         }
 
         var professional = await professionals.GetByIdAsync(request.ProfessionalId, cancellationToken);
         if (professional is null || professional.BusinessId != business.Id)
         {
-            return NotFound(CatalogErrors.ProfessionalNotFound, "professional", request.ProfessionalId);
+            return Result.Error<ReactivationOutcome>(CatalogErrors.ProfessionalNotFound);
         }
 
         if (professional.IsActive)
         {
-            metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.Unchanged);
-            logger.LogInformation("Professional {ProfessionalId} already active in business {BusinessId}", professional.Id, business.Id);
-            return Result.Success();
+            return Result.Success(ReactivationOutcome.Unchanged);
         }
 
         if (await professionals.CountActiveByBusinessAsync(business.Id, cancellationToken) >= Professional.MaxPerBusiness)
         {
-            metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.LimitReached);
-            logger.LogInformation("Professional {ProfessionalId} not reactivated in business {BusinessId}: limit reached", professional.Id, business.Id);
-            return Result.Error(CatalogErrors.ProfessionalLimitReached);
+            return Result.Error<ReactivationOutcome>(CatalogErrors.ProfessionalLimitReached);
         }
 
         professional.Reactivate();
@@ -50,20 +55,49 @@ internal sealed class ReactivateProfessionalHandler(
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         if (!saved.IsSuccess)
         {
-            return saved;
+            return Result.Error<ReactivationOutcome>(saved.Exception!);
         }
 
-        await transaction.CommitAsync(cancellationToken);
-
-        metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.Success);
-        logger.LogInformation("Professional {ProfessionalId} reactivated in business {BusinessId}", professional.Id, business.Id);
-        return Result.Success();
+        return Result.Success(ReactivationOutcome.Reactivated);
     }
 
-    private Result NotFound(Exception error, string resource, Guid id)
+    private void Record(ReactivateProfessional request, Result<ReactivationOutcome> result)
+    {
+        if (result.TryGetValue(out var outcome))
+        {
+            if (outcome == ReactivationOutcome.Unchanged)
+            {
+                metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.Unchanged);
+                logger.LogInformation("Professional {ProfessionalId} already active in business {BusinessId}", request.ProfessionalId, request.BusinessId);
+            }
+            else
+            {
+                metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.Success);
+                logger.LogInformation("Professional {ProfessionalId} reactivated in business {BusinessId}", request.ProfessionalId, request.BusinessId);
+            }
+
+            return;
+        }
+
+        var error = result.Exception;
+        if (ReferenceEquals(error, CatalogErrors.BusinessNotFound))
+        {
+            NotFound("business", request.BusinessId);
+        }
+        else if (ReferenceEquals(error, CatalogErrors.ProfessionalNotFound))
+        {
+            NotFound("professional", request.ProfessionalId);
+        }
+        else if (ReferenceEquals(error, CatalogErrors.ProfessionalLimitReached))
+        {
+            metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.LimitReached);
+            logger.LogInformation("Professional {ProfessionalId} not reactivated in business {BusinessId}: limit reached", request.ProfessionalId, request.BusinessId);
+        }
+    }
+
+    private void NotFound(string resource, Guid id)
     {
         metrics.ProfessionalStatusChanged(StatusAction.Reactivate, StatusOutcome.NotFound);
         logger.LogInformation("Professional not reactivated: {Resource} {ResourceId} not found", resource, id);
-        return Result.Error(error);
     }
 }

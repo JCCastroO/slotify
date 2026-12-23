@@ -20,14 +20,14 @@ public class ProfessionalStatusHandlerTests
     private readonly FakeProfessionals professionals;
     private readonly List<string> calls = [];
     private readonly FakeUnitOfWork unitOfWork;
-    private readonly FakeTransactions transactions;
+    private readonly FakeCatalogTransactions transactions;
     private readonly IMeterFactory meterFactory = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
     private readonly MetricCollector<long> counter;
 
     public ProfessionalStatusHandlerTests()
     {
         unitOfWork = new FakeUnitOfWork(calls);
-        transactions = new FakeTransactions(calls);
+        transactions = new FakeCatalogTransactions(calls);
         professional = NewProfessional(business.Id, "Ana");
         professionals = new FakeProfessionals(professional, calls);
         counter = new MetricCollector<long>(meterFactory, CatalogMetrics.MeterName, CatalogMetrics.ProfessionalsStatusChangedName);
@@ -155,7 +155,7 @@ public class ProfessionalStatusHandlerTests
         Assert.True(result.IsSuccess);
         Assert.True(professional.IsActive);
         Assert.Equal(1, unitOfWork.SaveCalls);
-        Assert.Equal(["begin", "lock", "count", "save", "commit"], transactions.Calls);
+        Assert.Equal(["begin", "lock", "count", "save", "commit"], calls);
         AssertCounted("reactivate", "success");
     }
 
@@ -168,9 +168,9 @@ public class ProfessionalStatusHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.True(professional.IsActive);
-        Assert.DoesNotContain("count", transactions.Calls);
+        Assert.DoesNotContain("count", calls);
         Assert.Equal(0, unitOfWork.SaveCalls);
-        Assert.Equal(0, transactions.Commits);
+        Assert.Equal(1, transactions.Commits);
         AssertCounted("reactivate", "unchanged");
     }
 
@@ -248,6 +248,59 @@ public class ProfessionalStatusHandlerTests
     }
 
     [Fact]
+    public async Task Reactivate_work_run_twice_after_a_rolled_back_attempt_has_one_effect_and_counts_once()
+    {
+        professional.Deactivate();
+        transactions.Attempts = 2;
+        transactions.OnRollback = () => professional.Deactivate();
+
+        var result = await Reactivate();
+
+        Assert.True(result.IsSuccess);
+        Assert.True(professional.IsActive);
+        Assert.Equal(2, unitOfWork.SaveCalls);
+        Assert.Equal(2, transactions.Begun);
+        Assert.Equal(1, transactions.Commits);
+        Assert.Equal(1, transactions.Rollbacks);
+        Assert.Equal(2, calls.Count(call => call == "lock"));
+        AssertCounted("reactivate", "success");
+    }
+
+    [Fact]
+    public async Task Reactivate_commit_with_unknown_outcome_that_was_lost_runs_again_and_counts_success_once()
+    {
+        professional.Deactivate();
+        transactions.CommitUnknown = true;
+        transactions.OnRollback = () => professional.Deactivate();
+
+        var result = await Reactivate();
+
+        Assert.True(result.IsSuccess);
+        Assert.True(professional.IsActive);
+        Assert.Empty(transactions.VerifiedWith);
+        Assert.Equal(2, unitOfWork.SaveCalls);
+        AssertCounted("reactivate", "success");
+    }
+
+    [Fact]
+    public async Task Reactivate_commit_with_unknown_outcome_that_persisted_returns_success_counted_once_as_unchanged()
+    {
+        professional.Deactivate();
+        transactions.CommitUnknown = true;
+        transactions.CommitUnknownPersisted = true;
+
+        var result = await Reactivate();
+
+        Assert.True(result.IsSuccess);
+        Assert.True(professional.IsActive);
+        Assert.Empty(transactions.VerifiedWith);
+        Assert.Equal(1, unitOfWork.SaveCalls);
+        Assert.Equal(2, transactions.Begun);
+        Assert.Equal(1, transactions.Commits);
+        AssertCounted("reactivate", "unchanged");
+    }
+
+    [Fact]
     public async Task The_module_registration_wires_both_handlers_through_mediator()
     {
         var collection = new ServiceCollection();
@@ -322,31 +375,6 @@ public class ProfessionalStatusHandlerTests
             SaveCalls++;
             calls.Add("save");
             return Task.FromResult(Outcome);
-        }
-    }
-
-    private sealed class FakeTransactions(List<string> calls) : ICatalogTransactions
-    {
-        public List<string> Calls => calls;
-
-        public int Commits { get; private set; }
-
-        public Task<ICatalogTransaction> BeginAsync(CancellationToken cancellationToken)
-        {
-            calls.Add("begin");
-            return Task.FromResult<ICatalogTransaction>(new Transaction(this, calls));
-        }
-
-        private sealed class Transaction(FakeTransactions owner, List<string> calls) : ICatalogTransaction
-        {
-            public Task CommitAsync(CancellationToken cancellationToken)
-            {
-                owner.Commits++;
-                calls.Add("commit");
-                return Task.CompletedTask;
-            }
-
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
 }
