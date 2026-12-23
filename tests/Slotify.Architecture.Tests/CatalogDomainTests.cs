@@ -5,14 +5,14 @@ namespace Slotify.Architecture.Tests;
 public class CatalogDomainTests
 {
     [Fact]
-    public void Catalog_domain_does_not_depend_on_identity_ef_core_or_asp_net_core()
+    public void Catalog_domain_does_not_depend_on_identity()
     {
         var domain = Types.InAssembly(Modules.LoadAssembly("Catalog", "Domain"));
 
         Assert.Contains(domain.GetTypes(), type => type.Name == "Business");
 
         var result = domain
-            .ShouldNot().HaveDependencyOnAny("Slotify.Identity", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore")
+            .ShouldNot().HaveDependencyOnAny("Slotify.Identity")
             .GetResult();
 
         Assert.True(result.IsSuccessful, $"Slotify.Catalog.Domain breaks a rule: {string.Join(", ", result.FailingTypeNames ?? [])}");

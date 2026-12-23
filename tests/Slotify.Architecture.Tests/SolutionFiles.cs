@@ -25,6 +25,27 @@ internal static class SolutionFiles
                     .Select(element => (string?)element.Attribute("Include"))
                     .OfType<string>()]);
 
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> SourceFrameworkReferences() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .ToDictionary(
+                path => Path.GetFileNameWithoutExtension(path),
+                path => (IReadOnlyCollection<string>)[.. XDocument.Load(path)
+                    .Descendants("FrameworkReference")
+                    .Select(element => (string?)element.Attribute("Include"))
+                    .OfType<string>()]);
+
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> SharedBuildFrameworkReferences() =>
+        Directory.EnumerateFiles(Root, "Directory.Build.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".props", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith(".targets", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .ToDictionary(
+                path => Path.GetRelativePath(Root, path),
+                path => (IReadOnlyCollection<string>)[.. XDocument.Load(path)
+                    .Descendants("FrameworkReference")
+                    .Select(element => (string?)element.Attribute("Include"))
+                    .OfType<string>()]);
+
     private static string FindRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
