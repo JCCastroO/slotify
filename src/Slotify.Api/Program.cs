@@ -84,6 +84,7 @@ app.MapCatalogProfessionalStatus();
 app.MapCatalogReadServices();
 app.MapCatalogReadProfessionals();
 app.MapCatalogAssignService();
+app.MapCatalogUnassignService();
 
 app.Run();
 

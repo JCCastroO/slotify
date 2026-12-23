@@ -32,6 +32,10 @@ public static class CatalogErrors
         "catalog.conflict.service_already_assigned",
         "The service is already assigned to the professional.");
 
+    public static CatalogException ServiceAlreadyUnassigned { get; } = new(
+        "catalog.conflict.service_already_unassigned",
+        "The service was already unassigned from the professional.");
+
     public static CatalogException ServiceInactive { get; } = new(
         "catalog.conflict.service_inactive",
         "The service is inactive. Reactivate it before assigning it to a professional.");
