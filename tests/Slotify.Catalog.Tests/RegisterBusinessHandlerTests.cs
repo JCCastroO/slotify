@@ -16,6 +16,7 @@ public class RegisterBusinessHandlerTests
 
     private readonly FakeBusinessRepository repository = new();
     private readonly FakeUnitOfWork unitOfWork;
+    private readonly FakeCatalogTransactions transactions = new([]);
     private readonly CapturingLoggerProvider logs = new();
     private readonly IMeterFactory meterFactory = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
     private readonly MetricCollector<long> counter;
@@ -29,6 +30,7 @@ public class RegisterBusinessHandlerTests
     private RegisterBusinessHandler CreateHandler() => new(
         repository,
         unitOfWork,
+        transactions,
         new CatalogMetrics(meterFactory),
         LoggerFactory.Create(builder => builder.AddProvider(logs)).CreateLogger<RegisterBusinessHandler>());
 
@@ -149,6 +151,44 @@ public class RegisterBusinessHandlerTests
     }
 
     [Fact]
+    public async Task A_retried_attempt_records_the_metric_once()
+    {
+        transactions.Attempts = 2;
+
+        var result = await CreateHandler().Handle(new RegisterBusiness(OwnerId, "Barbearia", "UTC"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, transactions.Begun);
+        Assert.Equal("success", Outcome());
+    }
+
+    [Fact]
+    public async Task A_commit_with_unknown_outcome_is_verified_by_the_business_id_and_records_the_metric_once()
+    {
+        transactions.CommitUnknown = true;
+
+        var result = await CreateHandler().Handle(new RegisterBusiness(OwnerId, "Barbearia", "UTC"), default);
+
+        Assert.True(result.TryGetValue(out var registered));
+        var verified = Assert.IsType<RegisteredBusiness>(Assert.Single(transactions.VerifiedWith));
+        Assert.Equal(registered.Id, verified.Id);
+        Assert.Single(repository.Added);
+        Assert.Equal("success", Outcome());
+    }
+
+    [Fact]
+    public async Task Business_errors_run_the_work_once()
+    {
+        unitOfWork.Outcome = Result.Error(CatalogErrors.BusinessNameTaken);
+        transactions.Attempts = 3;
+
+        await CreateHandler().Handle(new RegisterBusiness(OwnerId, "Barbearia", "UTC"), default);
+
+        Assert.Equal(1, transactions.Begun);
+        Assert.Equal("duplicate", Outcome());
+    }
+
+    [Fact]
     public void Command_to_string_does_not_expose_the_name_or_the_time_zone()
     {
         var text = new RegisterBusiness(OwnerId, SecretName, "America/Sao_Paulo").ToString();
@@ -166,6 +206,7 @@ public class RegisterBusinessHandlerTests
         services.AddCatalogApplication();
         services.AddSingleton<IBusinessRepository>(repository);
         services.AddSingleton<ICatalogUnitOfWork>(unitOfWork);
+        services.AddSingleton<ICatalogTransactions>(transactions);
         await using var provider = services.BuildServiceProvider();
 
         var result = await provider.GetRequiredService<MediatR.IMediator>()

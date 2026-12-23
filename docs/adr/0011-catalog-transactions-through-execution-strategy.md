@@ -211,3 +211,30 @@ as the final outcome.
     `CatalogDbContext.ExecuteAsync`, that `ICatalogTransaction` no longer exists, that every
     `ExecuteAsync` call passes `verifySucceeded` explicitly, and that no `metrics.` call is made
     inside a `work` delegate.
+
+## Task B: verification results (2026-12-23)
+
+- **Retry configuration.** `UseCatalogNpgsql` calls
+  `EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: 1s, errorCodesToAdd: null)`. The production
+  module and every Testcontainers test build `CatalogDbContext` through it. `CatalogRetryConfigurationTests`
+  asserts that the context built by `UseCatalogNpgsql` and the one resolved from the production DI
+  registration both get `NpgsqlRetryingExecutionStrategy` with `MaxRetryCount = 3` and
+  `MaxRetryDelay = 1s`.
+- **Aspire 17.0.2 (`Aspire.Npgsql.EntityFrameworkCore.PostgreSQL`), checked by running the assertion
+  above against both setups:**
+  - `DisableRetry = true` kept in `CatalogModule`: no error, one strategy, budget 3 and 1 s.
+  - `DisableRetry` override removed: also no "conflicting retry configuration" error, one strategy,
+    budget 3 and 1 s (Aspire did not replace the module's strategy).
+  - **Chosen: keep `DisableRetry = true`.** Both work in 17.0.2, but this way the module is the only
+    owner of the strategy and the result does not depend on how Aspire orders its own configuration,
+    which a later Aspire version could change. The test above fails if that ever drifts.
+- **Transient `40001`.** `PostgresException.IsTransient` is `true` for SqlState `40001`
+  (`serialization_failure`) in the Npgsql version in use (10.0.4), and
+  `NpgsqlRetryingExecutionStrategy.ShouldRetryOn` retries it. Both are asserted in
+  `CatalogRetryConfigurationTests.Npgsql_treats_a_serialization_failure_40001_as_transient_and_the_strategy_retries_it`.
+- **Regression tests.** `CatalogRetryRegressionTests` injects `40001` with a test-only
+  `DbCommandInterceptor` (first `SELECT ... FOR UPDATE`) and `DbTransactionInterceptor` (after commit).
+  With the retry line removed from `UseCatalogNpgsql`, 12 of those and the configuration tests fail.
+- **`RegisterBusiness`** now runs through `ExecuteAsync`, with `verifySucceeded` checking the business id.
+  Validation runs inside the delegate (a new aggregate per attempt), so an invalid request now opens
+  and rolls back an empty transaction before returning the same 400.
