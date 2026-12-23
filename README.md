@@ -77,9 +77,16 @@ If no proxy is configured, the forwarded headers are ignored, and a request carr
 
 The framework's automatic mode (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`) trusts any sender, so the Api refuses to start when it is on. Aspire turns it on when it publishes a .NET project; the AppHost calls `DisableForwardedHeaders()` on the Api to prevent that. If you deploy the Api some other way, make sure this variable is not set to `true`.
 
+### Health endpoints
+
+- `GET /health/live`: public, mapped in every environment, anonymous. Runs only the checks tagged `live`; it never touches the database. Body is the status text only (`Healthy`).
+- `GET /health/ready`: internal only. Runs the database checks of the module `DbContext`s; `200` when they answer, `503` when not (3 second timeout per check). Body is the status text only. Failures count in `slotify.api.readiness_failures`. It has no rate limit.
+- `/health/ready` answers only on the port set in `Health:InternalPort`; on every other port, and when the setting is empty, it is a `404`. The AppHost sets it through the `health` endpoint and uses it for the Api health check. Outside the AppHost, set `Health__InternalPort` and do not publish or route that port (container probes only). See ADR 0013.
+- The old `/health` and `/alive` paths are gone.
+
 ### Request limits on register and sign-in
 
-`POST /v1/identity/register` and `POST /v1/identity/sign-in` each have their own limit per client (the client address above), counted in fixed windows. Other endpoints, including `/health` and `/alive`, are never limited. Over the limit, the Api answers `429` with a ProblemDetails body (`code` `rate_limited`) and a `Retry-After` header in whole seconds (at least 1). The rejected request does not reach the handler, so no password is hashed or verified. Rejections count in `slotify.api.rate_limited_requests` (tagged by route only) and in `slotify.api.failed_results`.
+`POST /v1/identity/register` and `POST /v1/identity/sign-in` each have their own limit per client (the client address above), counted in fixed windows. Other endpoints, including `/health/live` and `/health/ready`, are never limited. Over the limit, the Api answers `429` with a ProblemDetails body (`code` `rate_limited`) and a `Retry-After` header in whole seconds (at least 1). The rejected request does not reach the handler, so no password is hashed or verified. Rejections count in `slotify.api.rate_limited_requests` (tagged by route only) and in `slotify.api.failed_results`.
 
 Section `RateLimiting`, with `Register` and `SignIn`, each with `PermitLimit` (1 to 10,000) and `Window` (1 second to 24 hours):
 
