@@ -30,13 +30,14 @@ internal static class CatalogAssignServiceEndpoint
             })
             .WithName("CatalogAssignService")
             .WithSummary("Assigns a service to a professional of a business owned by the signed-in user.")
-            .WithDescription("Idempotent: assigning a service that is already assigned returns 204 with no effect, also for simultaneous identical requests. Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, 404 catalog.not_found.professional when the professional is not in the business, and 404 catalog.not_found.service when the service does not exist or belongs to another business. A malformed id returns 400.")
+            .WithDescription("Idempotent: assigning a service that is already assigned returns 204 with no effect, also for simultaneous identical requests. Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, 404 catalog.not_found.professional when the professional is not in the business, and 404 catalog.not_found.service when the service does not exist or belongs to another business. A new assignment is rejected with 409 catalog.conflict.service_inactive when the service is inactive, then with 409 catalog.conflict.professional_inactive when the professional is inactive; repeating an existing assignment still returns 204 even if either side is inactive. A malformed id returns 400.")
             .RequireAuthorization(AuthorizationPolicies.Owner)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         return app;

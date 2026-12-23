@@ -48,7 +48,7 @@ internal static class CatalogReadProfessionalsEndpoint
             })
             .WithName("CatalogGetProfessional")
             .WithSummary("Reads a professional of a business owned by the signed-in user.")
-            .WithDescription("Includes serviceIds, the ids of the services the professional performs. Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, and 404 catalog.not_found.professional when the professional does not exist or belongs to another business. A malformed id returns 400.")
+            .WithDescription("Includes serviceIds, the ids of every service assigned to the professional, including inactive services (deactivating a service keeps its assignments); consumers must check each service's isActive before treating it as bookable.Returns 404 catalog.not_found.business when the business does not exist or belongs to another owner, and 404 catalog.not_found.professional when the professional does not exist or belongs to another business. A malformed id returns 400.")
             .RequireAuthorization(AuthorizationPolicies.Owner)
             .Produces<ProfessionalDetailResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
