@@ -25,6 +25,15 @@ internal static class SolutionFiles
                     .Select(element => (string?)element.Attribute("Include"))
                     .OfType<string>()]);
 
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> SourceFrameworkReferences() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .ToDictionary(
+                path => Path.GetFileNameWithoutExtension(path),
+                path => (IReadOnlyCollection<string>)[.. XDocument.Load(path)
+                    .Descendants("FrameworkReference")
+                    .Select(element => (string?)element.Attribute("Include"))
+                    .OfType<string>()]);
+
     private static string FindRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
