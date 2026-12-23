@@ -32,6 +32,14 @@ public static class CatalogErrors
         "catalog.conflict.service_already_assigned",
         "The service is already assigned to the professional.");
 
+    public static CatalogException ServiceInactive { get; } = new(
+        "catalog.conflict.service_inactive",
+        "The service is inactive. Reactivate it before assigning it to a professional.");
+
+    public static CatalogException ProfessionalInactive { get; } = new(
+        "catalog.conflict.professional_inactive",
+        "The professional is inactive. Reactivate the professional before assigning a service.");
+
     public static CatalogException ProfessionalLimitReached { get; } = new(
         "catalog.conflict.professional_limit_reached",
         $"The business reached the limit of {Professional.MaxPerBusiness} professionals.");

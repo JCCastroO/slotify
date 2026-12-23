@@ -210,6 +210,82 @@ public class ProfessionalTests
     }
 
     [Fact]
+    public void AssignService_rejects_an_inactive_service()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var service = AService(businessId);
+        service.Deactivate();
+
+        var result = professional.AssignService(service);
+
+        Assert.Equal("catalog.conflict.service_inactive", Assert.IsType<CatalogException>(result.Exception).Code);
+        Assert.Empty(professional.ServiceIds);
+    }
+
+    [Fact]
+    public void AssignService_rejects_an_inactive_professional()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var service = AService(businessId);
+        professional.Deactivate();
+
+        var result = professional.AssignService(service);
+
+        Assert.Equal("catalog.conflict.professional_inactive", Assert.IsType<CatalogException>(result.Exception).Code);
+        Assert.Empty(professional.ServiceIds);
+    }
+
+    [Fact]
+    public void AssignService_reports_the_inactive_service_first_when_both_are_inactive()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var service = AService(businessId);
+        service.Deactivate();
+        professional.Deactivate();
+
+        var result = professional.AssignService(service);
+
+        Assert.Equal("catalog.conflict.service_inactive", Assert.IsType<CatalogException>(result.Exception).Code);
+    }
+
+    [Fact]
+    public void AssignService_is_a_no_op_success_for_an_existing_pair_even_when_both_are_inactive()
+    {
+        var businessId = Guid.NewGuid();
+        var professional = AProfessional(businessId);
+        var service = AService(businessId);
+        professional.AssignService(service);
+        service.Deactivate();
+        professional.Deactivate();
+
+        Assert.True(professional.AssignService(service).IsSuccess);
+
+        Assert.Equal([service.Id], professional.ServiceIds);
+    }
+
+    [Fact]
+    public void AssignService_checks_the_business_before_the_active_flags()
+    {
+        var professional = AProfessional(Guid.NewGuid());
+        var foreign = AService(Guid.NewGuid());
+        foreign.Deactivate();
+
+        var result = professional.AssignService(foreign);
+
+        Assert.Equal("catalog.not_found.service", Assert.IsType<CatalogException>(result.Exception).Code);
+    }
+
+    [Fact]
+    public void The_inactive_signals_have_their_own_codes()
+    {
+        Assert.Equal("catalog.conflict.service_inactive", CatalogErrors.ServiceInactive.Code);
+        Assert.Equal("catalog.conflict.professional_inactive", CatalogErrors.ProfessionalInactive.Code);
+    }
+
+    [Fact]
     public void The_already_assigned_signal_has_its_own_code() =>
         Assert.Equal("catalog.conflict.service_already_assigned", CatalogErrors.ServiceAlreadyAssigned.Code);
 

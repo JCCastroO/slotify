@@ -80,6 +80,9 @@ public class AssignServiceEndpointTests(PostgresFixture postgres)
     private static Task<HttpResponseMessage> AssignAsync(HttpClient client, string? token, Guid business, Guid professional, Guid service) =>
         SendAsync(client, HttpMethod.Put, $"{BusinessesRoute}/{business}/professionals/{professional}/services/{service}", token);
 
+    private static async Task DeactivateAsync(HttpClient client, string token, string collection, Guid business, Guid id) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"{BusinessesRoute}/{business}/{collection}/{id}/deactivate", token)).StatusCode);
+
     private static async Task<Guid[]> ServiceIdsAsync(HttpClient client, string token, Guid business, Guid professional)
     {
         var response = await SendAsync(client, HttpMethod.Get, $"{BusinessesRoute}/{business}/professionals/{professional}", token);
@@ -252,6 +255,101 @@ public class AssignServiceEndpointTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Assigning_an_inactive_service_returns_409_service_inactive()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var professional = await AddProfessionalAsync(client, ana, business, "Maria");
+        var cut = await AddServiceAsync(client, ana, business, "Cut");
+        await DeactivateAsync(client, ana, "services", business, cut);
+
+        var response = await AssignAsync(client, ana, business, professional, cut);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("catalog.conflict.service_inactive", (await ProblemAsync(response)).GetProperty("code").GetString());
+        Assert.Empty(await ServiceIdsAsync(client, ana, business, professional));
+    }
+
+    [Fact]
+    public async Task Assigning_to_an_inactive_professional_returns_409_professional_inactive()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var professional = await AddProfessionalAsync(client, ana, business, "Maria");
+        var cut = await AddServiceAsync(client, ana, business, "Cut");
+        await DeactivateAsync(client, ana, "professionals", business, professional);
+
+        var response = await AssignAsync(client, ana, business, professional, cut);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("catalog.conflict.professional_inactive", (await ProblemAsync(response)).GetProperty("code").GetString());
+        Assert.Empty(await ServiceIdsAsync(client, ana, business, professional));
+    }
+
+    [Fact]
+    public async Task Both_inactive_reports_the_service_first()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var professional = await AddProfessionalAsync(client, ana, business, "Maria");
+        var cut = await AddServiceAsync(client, ana, business, "Cut");
+        await DeactivateAsync(client, ana, "services", business, cut);
+        await DeactivateAsync(client, ana, "professionals", business, professional);
+
+        var response = await AssignAsync(client, ana, business, professional, cut);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("catalog.conflict.service_inactive", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Repeating_an_existing_assignment_returns_204_even_when_both_are_inactive_and_the_read_lists_the_inactive_service()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var professional = await AddProfessionalAsync(client, ana, business, "Maria");
+        var cut = await AddServiceAsync(client, ana, business, "Cut");
+        Assert.Equal(HttpStatusCode.NoContent, (await AssignAsync(client, ana, business, professional, cut)).StatusCode);
+        await DeactivateAsync(client, ana, "services", business, cut);
+        await DeactivateAsync(client, ana, "professionals", business, professional);
+
+        var again = await AssignAsync(client, ana, business, professional, cut);
+
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        Assert.Equal([cut], await ServiceIdsAsync(client, ana, business, professional));
+    }
+
+    [Fact]
+    public async Task The_counter_records_inactive_outcomes()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var counter = new MetricCollector<long>(factory.Services.GetRequiredService<IMeterFactory>(), "Slotify.Catalog", "slotify.catalog.service_assignments");
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var professional = await AddProfessionalAsync(client, ana, business, "Maria");
+        var other = await AddProfessionalAsync(client, ana, business, "Joana");
+        var cut = await AddServiceAsync(client, ana, business, "Cut");
+        var beard = await AddServiceAsync(client, ana, business, "Beard");
+        await DeactivateAsync(client, ana, "services", business, beard);
+        await DeactivateAsync(client, ana, "professionals", business, other);
+
+        await AssignAsync(client, ana, business, professional, beard);
+        await AssignAsync(client, ana, business, other, cut);
+
+        var measurements = counter.GetMeasurementSnapshot();
+        Assert.Equal(["inactive", "inactive"], measurements.Select(m => (string)m.Tags["outcome"]!));
+    }
+
+    [Fact]
     public async Task The_counter_records_only_success_already_assigned_and_not_found()
     {
         await using var factory = await StartAsync();
@@ -287,7 +385,7 @@ public class AssignServiceEndpointTests(PostgresFixture postgres)
             .GetProperty($"{BusinessesRoute}/{{businessId}}/professionals/{{professionalId}}/services/{{serviceId}}")
             .GetProperty("put");
         var responses = operation.GetProperty("responses");
-        foreach (var status in new[] { "204", "400", "401", "403", "404", "500" })
+        foreach (var status in new[] { "204", "400", "401", "403", "404", "409", "500" })
         {
             Assert.True(responses.TryGetProperty(status, out _), status);
         }

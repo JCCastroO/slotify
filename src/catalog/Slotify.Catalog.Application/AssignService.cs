@@ -43,7 +43,9 @@ internal sealed class AssignServiceHandler(
         var assigned = professional.AssignService(service);
         if (!assigned.IsSuccess)
         {
-            return NotFound(assigned.Exception!, "service", request.ServiceId);
+            return assigned.Exception is CatalogException { Code: "catalog.conflict.service_inactive" or "catalog.conflict.professional_inactive" }
+                ? Inactive(assigned.Exception, professional.Id, service.Id)
+                : NotFound(assigned.Exception!, "service", request.ServiceId);
         }
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -63,6 +65,13 @@ internal sealed class AssignServiceHandler(
     {
         metrics.ServiceAssigned(ServiceAssignmentOutcome.NotFound);
         logger.LogInformation("Service not assigned: {Resource} {ResourceId} not found", what, id);
+        return Result.Error(error);
+    }
+
+    private Result Inactive(Exception error, Guid professionalId, Guid serviceId)
+    {
+        metrics.ServiceAssigned(ServiceAssignmentOutcome.Inactive);
+        logger.LogInformation("Service {ServiceId} not assigned to professional {ProfessionalId}: {Code}", serviceId, professionalId, ((CatalogException)error).Code);
         return Result.Error(error);
     }
 

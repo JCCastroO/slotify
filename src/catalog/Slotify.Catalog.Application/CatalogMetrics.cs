@@ -148,6 +148,7 @@ internal sealed class CatalogMetrics
         {
             ServiceAssignmentOutcome.Success => "success",
             ServiceAssignmentOutcome.AlreadyAssigned => "already_assigned",
+            ServiceAssignmentOutcome.Inactive => "inactive",
             _ => "not_found",
         }));
 
@@ -267,6 +268,7 @@ internal enum ServiceAssignmentOutcome
 {
     Success,
     AlreadyAssigned,
+    Inactive,
     NotFound,
 }
 

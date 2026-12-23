@@ -78,6 +78,16 @@ public sealed class Professional
             return Result.Success();
         }
 
+        if (!service.IsActive)
+        {
+            return Result.Error(CatalogErrors.ServiceInactive);
+        }
+
+        if (!IsActive)
+        {
+            return Result.Error(CatalogErrors.ProfessionalInactive);
+        }
+
         _services.Add(new ProfessionalService(BusinessId, Id, service.Id));
         return Result.Success();
     }
