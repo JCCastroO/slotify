@@ -1,11 +1,11 @@
+using OperationResult;
+
 namespace Slotify.Catalog.Application;
 
 public interface ICatalogTransactions
 {
-    Task<ICatalogTransaction> BeginAsync(CancellationToken cancellationToken);
-}
-
-public interface ICatalogTransaction : IAsyncDisposable
-{
-    Task CommitAsync(CancellationToken cancellationToken);
+    Task<Result<T>> ExecuteAsync<T>(
+        Func<CancellationToken, Task<Result<T>>> work,
+        Func<T, CancellationToken, Task<bool>>? verifySucceeded,
+        CancellationToken cancellationToken);
 }

@@ -21,7 +21,7 @@ public class AddProfessionalHandlerTests
     private readonly List<string> calls = [];
     private readonly FakeProfessionalRepository professionals;
     private readonly FakeUnitOfWork unitOfWork;
-    private readonly FakeTransactions transactions;
+    private readonly FakeCatalogTransactions transactions;
     private readonly CapturingLoggerProvider logs = new();
     private readonly IMeterFactory meterFactory = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
     private readonly MetricCollector<long> counter;
@@ -30,7 +30,7 @@ public class AddProfessionalHandlerTests
     public AddProfessionalHandlerTests()
     {
         professionals = new FakeProfessionalRepository(calls);
-        transactions = new FakeTransactions(calls);
+        transactions = new FakeCatalogTransactions(calls);
         businesses = new FakeBusinessRepository(business, calls);
         unitOfWork = new FakeUnitOfWork(professionals);
         counter = new MetricCollector<long>(meterFactory, CatalogMetrics.MeterName, CatalogMetrics.ProfessionalsAddedName);
@@ -69,7 +69,7 @@ public class AddProfessionalHandlerTests
         Assert.Equal(1, unitOfWork.SaveCalls);
         Assert.Equal(1, transactions.Begun);
         Assert.Equal(1, transactions.Commits);
-        Assert.Equal(1, transactions.Disposed);
+        Assert.Equal(0, transactions.Rollbacks);
         Assert.Equal("success", Outcome());
     }
 
@@ -211,6 +211,68 @@ public class AddProfessionalHandlerTests
     }
 
     [Fact]
+    public async Task Work_run_twice_after_a_rolled_back_attempt_adds_one_professional_with_a_fresh_id_and_counts_once()
+    {
+        var rolledBack = new List<Guid>();
+        transactions.Attempts = 2;
+        transactions.OnRollback = () =>
+        {
+            rolledBack.AddRange(professionals.Added.Select(added => added.Id));
+            professionals.Added.Clear();
+        };
+
+        var result = await CreateHandler().Handle(Command(), default);
+
+        Assert.True(result.TryGetValue(out var addedProfessional));
+        var professional = Assert.Single(professionals.Added);
+        Assert.Equal(professional.Id, addedProfessional.Id);
+        Assert.NotEqual(Assert.Single(rolledBack), addedProfessional.Id);
+        Assert.Equal(2, unitOfWork.SaveCalls);
+        Assert.Equal(1, transactions.Commits);
+        Assert.Equal(1, transactions.Rollbacks);
+        Assert.Equal("success", Outcome());
+        Assert.Single(logs.All().Split('\n'), line => line.Contains("added to business"));
+    }
+
+    [Fact]
+    public async Task Commit_with_unknown_outcome_that_is_verified_returns_the_same_professional_and_counts_once()
+    {
+        transactions.CommitUnknown = true;
+
+        var result = await CreateHandler().Handle(Command(), default);
+
+        Assert.True(result.TryGetValue(out var addedProfessional));
+        var verified = Assert.IsType<AddedProfessional>(Assert.Single(transactions.VerifiedWith));
+        Assert.Equal(addedProfessional.Id, verified.Id);
+        Assert.Equal(1, unitOfWork.SaveCalls);
+        Assert.Equal(1, transactions.Begun);
+        Assert.Equal(1, transactions.Commits);
+        Assert.Equal("success", Outcome());
+    }
+
+    [Fact]
+    public async Task Commit_with_unknown_outcome_that_is_not_found_runs_again_with_a_fresh_id_and_counts_once()
+    {
+        var lost = new List<Guid>();
+        transactions.CommitUnknown = true;
+        transactions.OnCommitUnknown = () =>
+        {
+            lost.AddRange(professionals.Added.Select(added => added.Id));
+            professionals.Added.Clear();
+        };
+
+        var result = await CreateHandler().Handle(Command(), default);
+
+        Assert.True(result.TryGetValue(out var addedProfessional));
+        var verified = Assert.IsType<AddedProfessional>(Assert.Single(transactions.VerifiedWith));
+        Assert.Equal(Assert.Single(lost), verified.Id);
+        Assert.NotEqual(verified.Id, addedProfessional.Id);
+        Assert.Equal(addedProfessional.Id, Assert.Single(professionals.Added).Id);
+        Assert.Equal(2, unitOfWork.SaveCalls);
+        Assert.Equal("success", Outcome());
+    }
+
+    [Fact]
     public async Task The_module_registration_wires_the_handler_through_mediator()
     {
         var collection = new ServiceCollection();
@@ -284,38 +346,6 @@ public class AddProfessionalHandlerTests
             SaveCalls++;
             Assert.Single(repository.Added);
             return Task.FromResult(Outcome);
-        }
-    }
-
-    private sealed class FakeTransactions(List<string> calls) : ICatalogTransactions
-    {
-        public int Begun { get; private set; }
-
-        public int Commits { get; private set; }
-
-        public int Disposed { get; private set; }
-
-        public Task<ICatalogTransaction> BeginAsync(CancellationToken cancellationToken)
-        {
-            Begun++;
-            calls.Add("begin");
-            return Task.FromResult<ICatalogTransaction>(new Transaction(this, calls));
-        }
-
-        private sealed class Transaction(FakeTransactions owner, List<string> calls) : ICatalogTransaction
-        {
-            public Task CommitAsync(CancellationToken cancellationToken)
-            {
-                owner.Commits++;
-                calls.Add("commit");
-                return Task.CompletedTask;
-            }
-
-            public ValueTask DisposeAsync()
-            {
-                owner.Disposed++;
-                return ValueTask.CompletedTask;
-            }
         }
     }
 
