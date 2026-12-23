@@ -240,7 +240,7 @@ public class EditProfessionalHandlerTests
         public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(items.FirstOrDefault(professional => professional.Id == id));
 
-        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>

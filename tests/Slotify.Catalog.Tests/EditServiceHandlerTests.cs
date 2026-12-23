@@ -294,7 +294,7 @@ public class EditServiceHandlerTests
         public Task<Service?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(items.FirstOrDefault(service => service.Id == id));
 
-        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>

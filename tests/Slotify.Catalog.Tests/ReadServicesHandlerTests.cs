@@ -140,8 +140,8 @@ public class ReadServicesHandlerTests
         public Task<Service?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(service => service.Id == id));
 
-        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<Service>>(Items.Where(service => service.BusinessId == businessId).ToList());
+        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Service>>(Items.Where(service => service.BusinessId == businessId && (isActive is null || service.IsActive == isActive)).ToList());
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

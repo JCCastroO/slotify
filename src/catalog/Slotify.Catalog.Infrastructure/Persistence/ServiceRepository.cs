@@ -10,9 +10,9 @@ internal sealed class ServiceRepository(CatalogDbContext context) : IServiceRepo
     public Task<Service?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Services.FirstOrDefaultAsync(service => service.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
         await context.Services
-            .Where(service => service.BusinessId == businessId)
+            .Where(service => service.BusinessId == businessId && (isActive == null || service.IsActive == isActive))
             .OrderBy(service => service.Name)
             .ThenBy(service => service.Id)
             .ToListAsync(cancellationToken);

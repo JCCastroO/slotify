@@ -311,7 +311,7 @@ public class AddServiceHandlerTests
         public Task<Service?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Added.FirstOrDefault(service => service.Id == id));
 
-        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Service>>(Added);
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken)

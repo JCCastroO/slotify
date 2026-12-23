@@ -255,6 +255,46 @@ public class ReadServicesEndpointTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task List_filters_by_isActive_and_returns_everything_without_it()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+        var first = await AddServiceAsync(client, ana, business, "Alpha");
+        var second = await AddServiceAsync(client, ana, business, "Bravo");
+        var third = await AddServiceAsync(client, ana, business, "Charlie");
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Post, $"{BusinessesRoute}/{business}/services/{second}/deactivate", ana)).StatusCode);
+        var url = $"{BusinessesRoute}/{business}/services";
+
+        async Task<List<Guid>> IdsAsync(string query) =>
+            (await (await GetAsync(client, url + query, ana)).Content.ReadFromJsonAsync<JsonElement>())
+                .GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
+
+        Assert.Equal([first, second, third], await IdsAsync(""));
+        Assert.Equal([first, third], await IdsAsync("?isActive=true"));
+        Assert.Equal([second], await IdsAsync("?isActive=false"));
+        Assert.Equal([second], await IdsAsync("?isActive=False"));
+    }
+
+    [Theory]
+    [InlineData("maybe")]
+    [InlineData("1")]
+    [InlineData("")]
+    public async Task An_invalid_isActive_returns_400_problem(string value)
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var ana = await TokenAsync(client, "ana@example.com", owner: true);
+        var business = await RegisterBusinessAsync(client, ana, "Acme");
+
+        var response = await GetAsync(client, $"{BusinessesRoute}/{business}/services?isActive={value}", ana);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("bad_request", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Swagger_documents_both_routes_and_every_status()
     {
         await using var factory = await StartAsync();
@@ -273,6 +313,9 @@ public class ReadServicesEndpointTests(PostgresFixture postgres)
 
             Assert.Equal(["Bearer"], operation.GetProperty("security").EnumerateArray().SelectMany(r => r.EnumerateObject()).Select(p => p.Name));
         }
+
+        var listParameters = document.GetProperty("paths").GetProperty($"{BusinessesRoute}/{{businessId}}/services").GetProperty("get").GetProperty("parameters").EnumerateArray();
+        Assert.Contains(listParameters, p => p.GetProperty("name").GetString() == "isActive" && p.GetProperty("in").GetString() == "query");
 
         var schemas = document.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("ServiceResponse", out _));

@@ -6,7 +6,7 @@ public interface IServiceRepository
 
     Task<Service?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Service>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken);
 
     Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
 

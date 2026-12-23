@@ -6,7 +6,7 @@ public interface IProfessionalRepository
 
     Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken);
 
     Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken);
 }

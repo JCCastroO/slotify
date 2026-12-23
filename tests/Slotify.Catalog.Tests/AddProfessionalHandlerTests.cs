@@ -263,7 +263,7 @@ public class AddProfessionalHandlerTests
         public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Added.FirstOrDefault(professional => professional.Id == id));
 
-        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Professional>>(Added);
 
         public Task<int> CountActiveByBusinessAsync(Guid businessId, CancellationToken cancellationToken)

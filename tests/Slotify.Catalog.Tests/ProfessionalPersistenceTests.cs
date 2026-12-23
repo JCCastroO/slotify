@@ -106,13 +106,13 @@ public class ProfessionalPersistenceTests(PostgresFixture postgres)
 
         await using var context = NewContext(connectionString);
         var repository = new ProfessionalRepository(context);
-        var list = await repository.ListByBusinessAsync(businessId, default);
+        var list = await repository.ListByBusinessAsync(businessId, null, default);
 
         Assert.Equal(["Alfa", "Mid", "Mid", "Zeta"], list.Select(professional => professional.Name.Value));
         Assert.Equal(new[] { twinA.Id, twinB.Id }.Order(), list.Skip(1).Take(2).Select(professional => professional.Id));
         Assert.Equal(4, await repository.CountActiveByBusinessAsync(businessId, default));
         Assert.Equal(1, await repository.CountActiveByBusinessAsync(otherId, default));
-        Assert.Empty(await repository.ListByBusinessAsync(Guid.NewGuid(), default));
+        Assert.Empty(await repository.ListByBusinessAsync(Guid.NewGuid(), null, default));
         Assert.Equal(0, await repository.CountActiveByBusinessAsync(Guid.NewGuid(), default));
     }
 
@@ -205,7 +205,7 @@ public class ProfessionalPersistenceTests(PostgresFixture postgres)
         var repository = new ProfessionalRepository(context);
 
         Assert.Equal(1, await repository.CountActiveByBusinessAsync(businessId, default));
-        Assert.Equal(2, (await repository.ListByBusinessAsync(businessId, default)).Count);
+        Assert.Equal(2, (await repository.ListByBusinessAsync(businessId, null, default)).Count);
     }
 
     [Fact]

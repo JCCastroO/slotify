@@ -10,9 +10,9 @@ internal sealed class ProfessionalRepository(CatalogDbContext context) : IProfes
     public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Professionals.Include("_services").FirstOrDefaultAsync(professional => professional.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
         await context.Professionals
-            .Where(professional => professional.BusinessId == businessId)
+            .Where(professional => professional.BusinessId == businessId && (isActive == null || professional.IsActive == isActive))
             .OrderBy(professional => professional.Name)
             .ThenBy(professional => professional.Id)
             .ToListAsync(cancellationToken);
