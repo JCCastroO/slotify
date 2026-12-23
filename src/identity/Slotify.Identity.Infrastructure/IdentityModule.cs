@@ -43,6 +43,7 @@ public static class IdentityModule
         builder.EnrichNpgsqlDbContext<IdentityDbContext>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
         builder.Services.AddScoped<IIdentityUnitOfWork>(services => services.GetRequiredService<IdentityDbContext>());
+        builder.Services.AddScoped<IIdentityTransactions>(services => services.GetRequiredService<IdentityDbContext>());
 
         return builder;
     }
