@@ -20,6 +20,7 @@ internal sealed class RegisterUserHandler(
     IUserRepository users,
     IPasswordHasher passwordHasher,
     IIdentityUnitOfWork unitOfWork,
+    IIdentityTransactions transactions,
     IdentityMetrics metrics,
     ILogger<RegisterUserHandler> logger) : IRequestHandler<RegisterUser, Result<RegisteredUser>>
 {
@@ -46,24 +47,35 @@ internal sealed class RegisterUserHandler(
             return Result.Error<RegisteredUser>(IdentityErrors.RegistrationInvalid(fieldErrors));
         }
 
-        var user = User.Register(validEmail!, passwordHasher.Hash(password!));
-        users.Add(user);
+        var hash = passwordHasher.Hash(password!);
+        var registered = await transactions.ExecuteAsync(
+            async ct =>
+            {
+                var user = User.Register(validEmail!, hash);
+                users.Add(user);
 
-        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        if (!saved.IsSuccess)
+                var saved = await unitOfWork.SaveChangesAsync(ct);
+                return saved.IsSuccess
+                    ? Result.Success(new RegisteredUser(user.Id, user.Roles.Select(role => role.Value).ToList()))
+                    : Result.Error<RegisteredUser>(saved.Exception!);
+            },
+            async (created, ct) => await users.GetByIdAsync(created.Id, ct) is not null,
+            cancellationToken);
+
+        if (!registered.TryGetValue(out var value))
         {
-            if (ReferenceEquals(saved.Exception, IdentityErrors.EmailTaken))
+            if (ReferenceEquals(registered.Exception, IdentityErrors.EmailTaken))
             {
                 metrics.Registration(RegistrationOutcome.Duplicate);
                 logger.LogInformation("Registration rejected: email already registered");
             }
 
-            return Result.Error<RegisteredUser>(saved.Exception!);
+            return registered;
         }
 
         metrics.Registration(RegistrationOutcome.Success);
-        logger.LogInformation("User {UserId} registered", user.Id);
-        return Result.Success(new RegisteredUser(user.Id, user.Roles.Select(role => role.Value).ToList()));
+        logger.LogInformation("User {UserId} registered", value.Id);
+        return registered;
     }
 
     private static string[] EmailErrors(Exception? error) =>

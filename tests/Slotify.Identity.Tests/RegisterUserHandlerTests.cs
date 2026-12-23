@@ -16,6 +16,7 @@ public class RegisterUserHandlerTests
     private readonly FakeUserRepository users = new();
     private readonly FakeHasher hasher = new();
     private readonly FakeUnitOfWork unitOfWork;
+    private readonly FakeTransactions transactions = new();
     private readonly CapturingLoggerProvider logs = new();
     private readonly IMeterFactory meterFactory = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
 
@@ -25,6 +26,7 @@ public class RegisterUserHandlerTests
         users,
         hasher,
         unitOfWork,
+        transactions,
         new IdentityMetrics(meterFactory),
         LoggerFactory.Create(builder => builder.AddProvider(logs)).CreateLogger<RegisterUserHandler>());
 
@@ -62,6 +64,42 @@ public class RegisterUserHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Same(IdentityErrors.EmailTaken, result.Exception);
         Assert.Equal(1, unitOfWork.SaveCalls);
+    }
+
+    [Fact]
+    public async Task Duplicate_email_runs_the_work_once_and_hashes_once()
+    {
+        unitOfWork.Outcome = Result.Error(IdentityErrors.EmailTaken);
+
+        await CreateHandler().Handle(new RegisterUser(ValidEmail, ValidPassword), default);
+
+        Assert.Equal(1, transactions.WorkRuns);
+        Assert.Single(hasher.Hashed);
+    }
+
+    [Fact]
+    public async Task Rerun_of_the_work_creates_a_fresh_user_without_rehashing_and_counts_one_success()
+    {
+        using var listener = new OutcomeListener(meterFactory);
+        transactions.Runs = 2;
+
+        var result = await CreateHandler().Handle(new RegisterUser(ValidEmail, ValidPassword), default);
+
+        Assert.True(result.TryGetValue(out var registered));
+        Assert.Equal(2, users.Added.Count);
+        Assert.NotSame(users.Added[0], users.Added[1]);
+        Assert.Equal(users.Added[1].Id, registered.Id);
+        Assert.Single(hasher.Hashed);
+        Assert.Equal([("success", 1L)], listener.Outcomes);
+    }
+
+    [Fact]
+    public async Task Verification_looks_up_the_created_user_id()
+    {
+        await CreateHandler().Handle(new RegisterUser(ValidEmail, ValidPassword), default);
+
+        Assert.True(transactions.HasVerifier);
+        Assert.Equal(users.Added[0].Id, users.LookedUp.Single());
     }
 
     [Fact]
@@ -186,7 +224,13 @@ public class RegisterUserHandlerTests
 
         public void Add(User user) => Added.Add(user);
 
-        public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<User?>(null);
+        public List<Guid> LookedUp { get; } = [];
+
+        public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        {
+            LookedUp.Add(id);
+            return Task.FromResult<User?>(Added.FirstOrDefault(user => user.Id == id));
+        }
 
         public Task<User?> GetByEmailAsync(Email email, CancellationToken cancellationToken) => Task.FromResult<User?>(null);
     }
@@ -221,6 +265,40 @@ public class RegisterUserHandlerTests
             SaveCalls++;
             AddedWhenSaved = Users?.Added.Count ?? 0;
             return Task.FromResult(Outcome);
+        }
+    }
+
+    private sealed class FakeTransactions : IIdentityTransactions
+    {
+        public int WorkRuns { get; private set; }
+
+        public int Runs { get; set; } = 1;
+
+        public bool HasVerifier { get; private set; }
+
+        public async Task<Result<T>> ExecuteAsync<T>(
+            Func<CancellationToken, Task<Result<T>>> work,
+            Func<T, CancellationToken, Task<bool>>? verifySucceeded,
+            CancellationToken cancellationToken)
+        {
+            Result<T> result = default;
+            for (var run = 0; run < Runs; run++)
+            {
+                WorkRuns++;
+                result = await work(cancellationToken);
+                if (!result.IsSuccess)
+                {
+                    return result;
+                }
+            }
+
+            if (verifySucceeded is not null && result.TryGetValue(out var value))
+            {
+                HasVerifier = true;
+                await verifySucceeded(value, cancellationToken);
+            }
+
+            return result;
         }
     }
 }
