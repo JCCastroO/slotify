@@ -37,11 +37,15 @@ internal sealed class CatalogMetrics
 
     public const string WorkingHoursSetName = "slotify.catalog.working_hours_set";
 
+    public const string WorkingHoursReadsName = "slotify.catalog.working_hours_reads";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> workingHoursSet;
+
+    private readonly Counter<long> workingHoursReads;
 
     private readonly Counter<long> servicesEdited;
 
@@ -118,6 +122,10 @@ internal sealed class CatalogMetrics
             WorkingHoursSetName,
             unit: "{week}",
             description: "Weekly working hours replacements by outcome");
+        workingHoursReads = meter.CreateCounter<long>(
+            WorkingHoursReadsName,
+            unit: "{read}",
+            description: "Weekly working hours reads by outcome");
         servicesEdited = meter.CreateCounter<long>(
             ServicesEditedName,
             unit: "{service}",
@@ -223,6 +231,8 @@ internal sealed class CatalogMetrics
     public void ServiceListed(ReadOutcome outcome) => serviceLists.Add(1, ReadOutcomeTag(outcome));
 
     public void ProfessionalRead(ReadOutcome outcome) => professionalReads.Add(1, ReadOutcomeTag(outcome));
+
+    public void WorkingHoursRead(ReadOutcome outcome) => workingHoursReads.Add(1, ReadOutcomeTag(outcome));
 
     public void ProfessionalListed(ReadOutcome outcome) => professionalLists.Add(1, ReadOutcomeTag(outcome));
 
