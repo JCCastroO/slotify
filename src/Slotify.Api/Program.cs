@@ -93,6 +93,7 @@ app.MapCatalogReadProfessionals();
 app.MapCatalogAssignService();
 app.MapCatalogUnassignService();
 app.MapCatalogSetWorkingHours();
+app.MapCatalogGetWorkingHours();
 
 app.Run();
 

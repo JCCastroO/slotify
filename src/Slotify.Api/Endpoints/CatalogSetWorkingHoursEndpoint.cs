@@ -70,7 +70,7 @@ internal static class CatalogSetWorkingHoursEndpoint
             Array.IndexOf(DayNames, day?.Day?.ToLowerInvariant()) + 1,
             day?.Intervals?.Select(interval => new IntervalInput(interval?.Start, interval?.End)).ToList());
 
-    private static WorkingHoursBody ToBody(WeeklySchedule schedule) =>
+    internal static WorkingHoursBody ToBody(WeeklySchedule schedule) =>
         new([.. schedule.Intervals
             .GroupBy(interval => IsoDay.ToIso(interval.Day))
             .OrderBy(group => group.Key)

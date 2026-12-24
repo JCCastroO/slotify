@@ -225,6 +225,9 @@ public class SetWorkingHoursHandlerTests
     {
         public WeeklySchedule? Replaced { get; private set; }
 
+        public Task<WeeklySchedule> GetAsync(Guid businessId, Guid professionalId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task ReplaceAsync(WeeklySchedule schedule, CancellationToken cancellationToken)
         {
             calls.Add("replace");
