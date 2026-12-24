@@ -239,6 +239,9 @@ public class EditProfessionalHandlerTests
         public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(items.FirstOrDefault(professional => professional.Id == id));
 
+        public Task<Professional?> GetForUpdateAsync(Guid businessId, Guid professionalId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 

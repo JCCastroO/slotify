@@ -10,6 +10,12 @@ internal sealed class ProfessionalRepository(CatalogDbContext context) : IProfes
     public Task<Professional?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Professionals.Include("_services").FirstOrDefaultAsync(professional => professional.Id == id, cancellationToken);
 
+    public Task<Professional?> GetForUpdateAsync(Guid businessId, Guid professionalId, CancellationToken cancellationToken) =>
+        context.Professionals
+            .FromSql($"SELECT * FROM catalog.professionals WHERE business_id = {businessId} AND id = {professionalId} FOR NO KEY UPDATE")
+            .AsTracking()
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Professional>> ListByBusinessAsync(Guid businessId, bool? isActive, CancellationToken cancellationToken) =>
         await context.Professionals
             .Where(professional => professional.BusinessId == businessId && (isActive == null || professional.IsActive == isActive))
