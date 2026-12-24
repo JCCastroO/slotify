@@ -26,7 +26,7 @@ All rows are proposals until the approval line above is filled.
 | Q3 | Time library **[confirmed]** | **NodaTime 3.3.7** (Apache-2.0). `InZoneLeniently` is exactly the spec's rule (gap moves forward by the gap size, ambiguous time uses the first). The BCL has no equivalent, and hand-rolling it with `IsInvalidTime` / `GetAmbiguousTimeOffsets` is error-prone. NodaTime ships its own TZDB, so it does not depend on the host's `tzdata`/ICU (ADR 0008 risk) |
 | Q4 | Property-test library **[confirmed]** | **CsCheck 5.0.2** (Apache-2.0, has a `net10.0` target, no package dependencies), test projects only. **FsCheck rejected:** it pulls `FSharp.Core` into a C#-only solution |
 | Q5 | Versions | Both pinned in `Directory.Packages.props` (CPM), exact versions, no floating ranges. No other package is added by this ADR |
-| Q6 | Where NodaTime may appear | Exactly these projects: `Slotify.Booking.Domain`, `Slotify.Booking.Application` (only if the handler needs it, for example to turn an instant into a date; the pure calculator needs it in Domain), `Slotify.Catalog.Domain` (the `BusinessTimeZone` validator, #226), and the test projects `Slotify.Booking.Tests` and `Slotify.Catalog.Tests`. **Nowhere else**: not in any `*.Contracts`, `*.Infrastructure`, `Slotify.Api`, `Slotify.Catalog.Application`, Identity, Payments or Notifications. This reconciles the architect's "Booking only" wording with the human decision that Catalog's validator uses it (#226). Section 6 gives the enforcing test |
+| Q6 | Where NodaTime may appear | Exactly these projects: `Slotify.Booking.Domain` (the calculator API is BCL-only, so the application layer does not need the library), `Slotify.Catalog.Domain` (the `BusinessTimeZone` validator, #226), and the test projects `Slotify.Booking.Tests` and `Slotify.Catalog.Tests`. **Nowhere else**: not in any `*.Contracts`, `*.Infrastructure`, `Slotify.Api`, `Slotify.Catalog.Application`, Identity, Payments or Notifications. This reconciles the architect's "Booking only" wording with the human decision that Catalog's validator uses it (#226). Section 6 gives the enforcing test |
 | Q7 | Where CsCheck may appear | `Slotify.Booking.Tests` and `Slotify.Catalog.Tests` only (no production project, not `Slotify.Architecture.Tests`) |
 | Q8 | Unknown zone **[confirmed]** | Catalog rejects at registration any id NodaTime's TZDB does not know (400 `catalog.validation.invalid_time_zone`, #226). If Booking still meets one (a business created before #226, or a NodaTime upgrade that changes the id set), it fails with a **clear, logged error code and never falls back to UTC**. Section 5 |
 | Q9 | Contract style | `Catalog.Contracts` has BCL types only (`Guid`, `string`, `int`, `bool`, `DateOnly`, `TimeOnly`, `DayOfWeek`), immutable records, no MediatR, no `Result`, no `CatalogException`, no NodaTime, no package reference. One coarse-grained call per use case. Each call returns a **contract-specific status enum** plus the data (section 3) |
@@ -67,7 +67,7 @@ nuget.org flat-container index and nuspec files.
 
 | Package | Version | Licence | Projects allowed to reference it |
 |---------|---------|---------|----------------------------------|
-| `NodaTime` | 3.3.7 | Apache-2.0 | `Slotify.Booking.Domain`, `Slotify.Booking.Application` (only if needed), `Slotify.Catalog.Domain`, `Slotify.Booking.Tests`, `Slotify.Catalog.Tests` |
+| `NodaTime` | 3.3.7 | Apache-2.0 | `Slotify.Booking.Domain`, `Slotify.Catalog.Domain`, `Slotify.Booking.Tests`, `Slotify.Catalog.Tests` |
 | `CsCheck` | 5.0.2 | Apache-2.0 | `Slotify.Booking.Tests`, `Slotify.Catalog.Tests` |
 
 Both are added as `PackageVersion` entries in `Directory.Packages.props` (CPM is on), and a project adds a
@@ -84,7 +84,7 @@ the library replaceable behind one internal class and keeps the Api free of it.
 `SlotCalculator` is a static pure class in `Booking.Domain`, no database, no clock, no logging:
 
 ```csharp
-public static IReadOnlyList<Slot> Calculate(
+public static Result<IReadOnlyList<Slot>> Calculate(
     DateOnly date,
     string timeZoneId,
     IReadOnlyList<ProfessionalDay> professionals,   // working intervals and days off already filtered to the weekday/date
@@ -96,7 +96,11 @@ public sealed record Slot(Guid ProfessionalId, DateTimeOffset StartsAt, DateTime
 ```
 
 The exact record names are for #146; the shape above is the contract of this ADR. It returns a
-`Result`-style failure only for an unknown zone (section 5); everything else yields an empty list.
+`Result<IReadOnlyList<Slot>>` (the repo's result type, which `Booking.Domain` already references through
+OperationResult): the only failure is an unknown zone, error code `booking.slots.unknown_time_zone`
+(section 5); everything else, including a past date, a date beyond the horizon and a day off, is a success
+with an empty list. The zone lookup stays inside the calculator, so the handler (#151) maps that one error
+and the endpoint (#152) turns it into the response of section 7.
 
 Rules, on top of the spec algorithm:
 
@@ -223,9 +227,11 @@ Rules for both:
   The test `CatalogCurrentUserTests.The_api_catalog_endpoints_do_read_the_current_user` gains an explicit
   **exception list** with exactly these two names, each with its reason (public read, ADR 0015 section 4).
   Adding a third name needs a new ADR.
-- Rate limiting and abuse: these routes need a valid token, so they follow the existing authenticated
-  limits; enumeration of business ids is not a concern because ids are random UUIDv7-like GUIDs and the
-  response is public by design.
+- Rate limiting and abuse: these routes need a valid token. No limiter applies to them today
+  (`RequestLimits` has only `RegisterPolicy` and `SignInPolicy`); adding one is an option for #145 and
+  #227, not a requirement of this ADR. Enumeration of business ids is not a concern: ids from
+  `Guid.CreateVersion7()` are time-ordered but not guessable in practice, and the response is public by
+  design.
 
 ### 5. Unknown zone (Q8)
 
@@ -234,35 +240,53 @@ Two layers, so Booking should never meet the problem:
 1. **Catalog, at registration (and any future edit):** `BusinessTimeZone` is valid only if
    `DateTimeZoneProviders.Tzdb.GetZoneOrNull(id)` is non-null (#226). Windows ids and fixed offsets are not
    TZDB ids, so they are still rejected. `America/Sao_Paulo` and `America/New_York` are accepted. The BCL
-   check of ADR 0008 Q10 is **replaced**, not added to: one source of truth removes the BCL-vs-TZDB
-   version skew by construction, and Catalog no longer needs `tzdata`/ICU for validation.
+   `TryFindSystemTimeZoneById` check of ADR 0008 Q10 is **replaced**, not added to: one source of truth
+   removes the BCL-vs-TZDB version skew by construction, and Catalog no longer needs `tzdata`/ICU for
+   validation. ADR 0008's **ordinal pre-check is kept** (the found zone's id must equal the input
+   character for character, `zone.Id == input` on the TZDB zone), so wrong casing is still rejected:
+   `america/sao_paulo` stays invalid. Aliases and links are judged by TZDB itself (a link is accepted only
+   under its own spelling). `UTC` and `Etc/*` ids stay accepted, as they are today. `TimeZoneSelfCheck`
+   calls `BusinessTimeZone.Create`, so `Catalog.Infrastructure` needs no NodaTime reference, but its
+   message still blames `tzdata`/ICU; #226 rewords it.
    Error code unchanged: 400 `catalog.validation.invalid_time_zone`.
 2. **Booking, if it still meets an unknown id** (a business created before #226, since there are none in
    production this is a safety net; or a NodaTime upgrade that changes the id set): the calculator
    returns a failure, the handler logs it at **Error** level with the business id and the stable code
    `booking.slots.unknown_time_zone` (never the zone string, same rule as ADR 0008), counts it as
    `outcome=unknown_time_zone` (section 8), and the endpoint answers **422** ProblemDetails with that code
-   **[choice]**. It is not a 500 (it is a data problem the caller cannot fix, not an unhandled fault) and
-   **it never falls back to UTC**, because that would offer slots hours off. If #142 picks a different
-   status family for Booking errors, only the status of this one mapping changes; the code stays.
-   A test per layer: Catalog rejects a BCL-valid / TZDB-unknown id (a unit test with a fake, since NodaTime
-   knows every normal id; a deliberately invalid id string such as `Mars/Olympus_Mons` covers the path);
-   Booking returns the failure and the log for such an id.
+   **[choice]**. 422 is kept because the request is well formed and the stored business data is what the
+   domain refuses to use (ADR 0004 reserves 422 for a refused business rule); the alternative, a 500 with
+   the same stable code, is listed as an open question. It never falls back to UTC, because that would
+   offer slots hours off. If #142 picks a different status family for Booking errors, only the status of
+   this one mapping changes; the code stays.
+   Tests: Catalog rejects `Mars/Olympus_Mons` (an obviously invalid id), a Windows id and a wrong-case id.
+   A zone the BCL accepts but TZDB does not know cannot be produced from real data, so the Booking test
+   calls the calculator with an id the TZDB does not know (`Mars/Olympus_Mons`) and, where the handler is
+   tested, uses a fake contract result returning that id; it asserts the failure, the log with the code
+   and the metric outcome.
 
 ### 6. The architecture test that enforces the package rule (Q6, Q7)
 
-A new `NodaTimePackageTests` (and `CsCheckPackageTests` in the same file) in
-`tests/Slotify.Architecture.Tests`, next to `ModuleBoundaryTests`, using the existing `SolutionFiles`
-helper:
+New tests in `tests/Slotify.Architecture.Tests`, in the existing split style: the rules go in
+`PackageReferenceRules` and the facts in `PackageReferenceTests` (next to `ModuleBoundaryTests`):
 
-- **Project references:** read every `src/**/*.csproj` and `tests/**/*.csproj` and assert that the set of
-  projects with a `PackageReference Include="NodaTime"` is a subset of the allowed list in section 1, and
-  likewise for `CsCheck`. A new project referencing it fails the build until this ADR is amended.
-- **Types:** with NetArchTest, `Types.InAssembly(...).ShouldNot().HaveDependencyOn("NodaTime")` for
-  `Catalog.Contracts`, `Booking.Contracts`, every `*.Infrastructure`, `Catalog.Application`, `Slotify.Api`
-  and the Identity, Payments and Notifications projects, and for the public API of `Catalog.Domain` and
-  `Booking.Domain` (no public member exposes a `NodaTime.*` type). This catches a transitive reference,
-  which the csproj check cannot see (package references flow to dependents).
+- **Source projects:** the existing `SolutionFiles.SourcePackageReferences()` scans only `src`. Using it,
+  assert that the projects with `PackageReference Include="NodaTime"` are a subset of the allowed `src`
+  projects of section 1 (`Booking.Domain`, `Catalog.Domain`), and that no `src` project references `CsCheck`.
+- **Test projects:** the existing helper does **not** read `tests/`, so a test-project variant is added (a
+  helper in `SolutionFiles` that scans `tests/**/*.csproj`, same shape as the `src` one). With it, assert
+  that `CsCheck` appears only in `Slotify.Booking.Tests` and `Slotify.Catalog.Tests`, and that `NodaTime`
+  appears in test projects only in those two. A new project referencing either package fails the build
+  until this ADR is amended.
+- **Projects with no NodaTime at all:** NetArchTest, `Types.InAssembly(...).ShouldNot().HaveDependencyOn("NodaTime")`
+  for `Catalog.Contracts`, `Booking.Contracts`, every `*.Infrastructure`, `Catalog.Application`,
+  `Booking.Application`, `Slotify.Api` and the Identity, Payments and Notifications projects. This catches
+  a transitive use, which the csproj check cannot see (package references flow to dependents).
+- **Public surface of the allowed projects:** `HaveDependencyOn("NodaTime")` cannot be used for
+  `Catalog.Domain` and `Booking.Domain`, because both use NodaTime internally and it would always fail.
+  Instead a reflection test walks the public and protected members of their exported types (method
+  return and parameter types, properties, fields, constructors, base types, interfaces, generic
+  arguments) and asserts that none is in a `NodaTime` namespace.
 - **Contracts have no packages:** `*.Contracts` csproj files contain no `PackageReference` (also asked by #143).
 - Existing `ModuleBoundaryTests` stay green; they are not changed.
 
@@ -385,9 +409,11 @@ ServiceDefaults like `Slotify.Catalog`.
 ## Open questions for the human
 
 1. **Section 5, HTTP status for an unknown zone in Booking.** 422 is proposed (non-500, with a stable
-   code). Confirm, or choose 409 or 503; #142 may harmonize.
-2. **Q6, `Booking.Application` may reference NodaTime "only if needed".** Confirm, or restrict NodaTime
-   to `Booking.Domain` and have the application layer pass `DateTimeOffset` only.
+   code). Confirm, or choose a 500 with the same stable code (the unknown zone is bad stored data, not a
+   caller mistake), 409 or 503; #142 may harmonize.
+2. **Q6, NodaTime only in `Booking.Domain`, `Catalog.Domain` and the two test projects.** The calculator
+   API is BCL-only, so `Booking.Application` does not reference it. Confirm, or allow the application
+   layer too.
 3. **Section 5, BCL check replaced rather than kept.** Confirm that `BusinessTimeZone` drops the
    `TimeZoneInfo` check entirely (the TZDB check already rejects Windows ids and offsets).
 4. **Section 3, `InvalidRange` and the 62-day limit** on the scheduling query is an addition to bound the
