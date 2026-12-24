@@ -1,0 +1,16 @@
+namespace Slotify.Booking.Domain;
+
+public interface IReservationRepository
+{
+    void Add(Reservation reservation);
+
+    Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
+        IReadOnlyCollection<Guid> professionalIds,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken);
+}
