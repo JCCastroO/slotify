@@ -124,9 +124,7 @@ Rules, on top of the spec algorithm:
 8. Spec step 9: expired unpaid bookings count as free. The busy-period query in #149/#151 filters them; the
    calculator stays unaware.
 
-Output offsets: the handler converts each `DateTimeOffset` back to the business-zone offset (NodaTime
-`ZonedDateTime.ToOffsetDateTime()` inside Booking.Domain), so the JSON offset is the zone's offset at that
-instant (Q14).
+Output offsets: the calculator itself returns `Slot.StartsAt` and `Slot.EndsAt` as `DateTimeOffset` values that already carry the business-zone offset, converted inside `Booking.Domain` (NodaTime `ZonedDateTime.ToOffsetDateTime()`). The handler and the endpoint only serialize them, so the JSON offset is the zone's offset at that instant (Q14) and no NodaTime is needed above the Domain.
 
 ### 3. Catalog.Contracts shapes (Q9, Q10, Q17)
 
@@ -292,8 +290,7 @@ New tests in `tests/Slotify.Architecture.Tests`, in the existing split style: th
 
 ADR 0008 is amended by reference: Q10 now reads "validity is NodaTime TZDB membership" (section 5), and
 the "no new package" line in its section 3 no longer holds. The startup self-check ADR 0008 asked for
-(probing the host's zone data) is replaced by probing `America/Sao_Paulo` against the TZDB in the
-same place; #226 does the edit and updates ADR 0008's header with a pointer to this ADR.
+(probing the host's zone data) needs no code change other than rewording its message: `TimeZoneSelfCheck` calls `BusinessTimeZone.Create`, which now checks against the TZDB, so it probes `America/Sao_Paulo` against the TZDB in the same place without a new reference; #226 does the edit and updates ADR 0008's header with a pointer to this ADR.
 
 ### 7. OpenAPI: the slots response (Q13, Q14)
 
