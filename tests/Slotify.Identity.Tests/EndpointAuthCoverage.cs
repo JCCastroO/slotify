@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace Slotify.Identity.Tests;
@@ -34,7 +35,7 @@ internal static class EndpointAuthCoverage
 
     private static bool IsPublic(string route) =>
         PublicRoutes.Contains(route, StringComparer.Ordinal)
-        || PublicRoutePrefixes.Any(prefix => route.StartsWith(prefix, StringComparison.Ordinal));
+        || PublicRoutePrefixes.Any(prefix => new PathString(route).StartsWithSegments(prefix));
 
     private static string Route(RouteEndpoint endpoint) => endpoint.RoutePattern.RawText ?? string.Empty;
 }

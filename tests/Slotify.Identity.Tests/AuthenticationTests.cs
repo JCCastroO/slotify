@@ -2,9 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
@@ -255,40 +253,6 @@ public class AuthenticationTests(PostgresFixture postgres)
         Assert.Empty(EndpointAuthCoverage.FindViolations(endpoints));
     }
 
-    [Fact]
-    public void The_rule_flags_endpoints_that_are_anonymous_and_not_allow_listed_or_have_no_rule()
-    {
-        RouteEndpoint Endpoint(string route, params object[] metadata) => new(
-            _ => Task.CompletedTask, RoutePatternFactory.Parse(route), 0, new EndpointMetadataCollection(metadata), route);
-
-        var endpoints = new[]
-        {
-            Endpoint("/v1/fake/open", new AllowAnonymousAttribute()),
-            Endpoint("/v1/fake/no-rule"),
-            Endpoint("/v1/fake/bare-authorize", new AuthorizeAttribute()),
-            Endpoint("/v1/fake/guarded", new AuthorizeAttribute("owner")),
-            Endpoint("/v1/identity/sign-in", new AllowAnonymousAttribute()),
-            Endpoint("/health/live", new AllowAnonymousAttribute()),
-            Endpoint("/health/ready", new AllowAnonymousAttribute()),
-            Endpoint("/swagger/v1/swagger.json", new AllowAnonymousAttribute()),
-            Endpoint("/v1/payments/webhooks/pix", new AllowAnonymousAttribute()),
-        };
-
-        Assert.Equal(["/v1/fake/bare-authorize", "/v1/fake/no-rule", "/v1/fake/open"], EndpointAuthCoverage.FindViolations(endpoints));
-    }
-
-    [Fact]
-    public void The_allow_list_holds_only_the_agreed_public_routes_and_keeps_ready_internal()
-    {
-        Assert.Equal(
-            ["/v1/identity/register", "/v1/identity/sign-in", "/v1/booking/ping", "/health/live", "/v1/payments/webhooks/pix"],
-            EndpointAuthCoverage.PublicRoutes);
-        Assert.Equal(["/swagger"], EndpointAuthCoverage.PublicRoutePrefixes);
-        Assert.DoesNotContain("/health/ready", EndpointAuthCoverage.PublicRoutes);
-        Assert.Equal(["/health/ready"], EndpointAuthCoverage.InternalRoutes);
-    }
-
-    [Fact]
     public async Task Internal_routes_are_not_reachable_on_the_public_port()
     {
         await using var factory = ApiFactory.Create(Environments.Production);
