@@ -253,17 +253,6 @@ public class AuthenticationTests(PostgresFixture postgres)
         Assert.Empty(EndpointAuthCoverage.FindViolations(endpoints));
     }
 
-    public async Task Internal_routes_are_not_reachable_on_the_public_port()
-    {
-        await using var factory = ApiFactory.Create(Environments.Production);
-        using var client = factory.CreateClient();
-
-        foreach (var route in EndpointAuthCoverage.InternalRoutes)
-        {
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(route)).StatusCode);
-        }
-    }
-
     [Theory]
     [InlineData("/v1/identity/register")]
     [InlineData("/v1/identity/sign-in")]
