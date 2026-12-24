@@ -391,6 +391,52 @@ public class CatalogRetryRegressionTests(PostgresFixture postgres)
         probe.AssertRecordedOnce("success");
     }
 
+    private static async Task<Result<DayOff>> AddDayOffAsync(string connectionString, Faults faults, MetricsProbe probe, Guid businessId, Guid professionalId, string start, string end)
+    {
+        await using var context = NewContext(connectionString, faults);
+        var handler = new AddDayOffHandler(
+            new BusinessRepository(context),
+            new ProfessionalRepository(context),
+            new DayOffRepository(context),
+            context,
+            context,
+            probe.Metrics,
+            NullLogger<AddDayOffHandler>.Instance);
+        return await handler.Handle(new AddDayOff(OwnerId, businessId, professionalId, start, end), default);
+    }
+
+    [Fact]
+    public async Task AddDayOff_returns_the_same_id_with_one_row_when_the_commit_outcome_is_unknown()
+    {
+        var (connectionString, businessId, _, professionalIds) = await SeedAsync(professionals: 1);
+        var faults = new Faults { FailAfterNextCommit = true };
+        var probe = new MetricsProbe(CatalogMetrics.DaysOffAddedName);
+
+        var result = await AddDayOffAsync(connectionString, faults, probe, businessId, professionalIds[0], "2027-01-04", "2027-01-08");
+
+        Assert.True(result.TryGetValue(out var added));
+        Assert.Equal(1L, await ScalarAsync(connectionString, "SELECT count(*) FROM catalog.days_off"));
+        Assert.Equal(1L, await ScalarAsync(connectionString, $"SELECT count(*) FROM catalog.days_off WHERE id = '{added.Id}'"));
+        Assert.Equal(1, faults.TransactionsStarted);
+        probe.AssertRecordedOnce("success");
+    }
+
+    [Fact]
+    public async Task AddDayOff_overlap_runs_the_work_once_and_is_not_retried()
+    {
+        var (connectionString, businessId, _, professionalIds) = await SeedAsync(professionals: 1);
+        var probe = new MetricsProbe(CatalogMetrics.DaysOffAddedName);
+        await AddDayOffAsync(connectionString, new Faults(), new MetricsProbe(CatalogMetrics.DaysOffAddedName), businessId, professionalIds[0], "2027-01-04", "2027-01-08");
+
+        var faults = new Faults();
+        var result = await AddDayOffAsync(connectionString, faults, probe, businessId, professionalIds[0], "2027-01-08", "2027-01-09");
+
+        Assert.Same(CatalogErrors.DayOffOverlap, result.Exception);
+        Assert.Equal(1, faults.TransactionsStarted);
+        Assert.Equal(1L, await ScalarAsync(connectionString, "SELECT count(*) FROM catalog.days_off"));
+        probe.AssertRecordedOnce("overlap");
+    }
+
     [Fact]
     public async Task AddService_business_errors_run_the_work_once()
     {

@@ -87,6 +87,8 @@ public static class CatalogErrors
     public static string DayOffRangeMessage =>
         $"The end date must not be before the start date, and the range can have at most {DayOff.MaxDays} days.";
 
+    public static string DayOffDateMessage => "The date must be a valid date in the yyyy-MM-dd format.";
+
     public static CatalogException DayOffInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.day_off_invalid", "The day off is not valid.", fieldErrors);
 

@@ -39,11 +39,15 @@ internal sealed class CatalogMetrics
 
     public const string WorkingHoursReadsName = "slotify.catalog.working_hours_reads";
 
+    public const string DaysOffAddedName = "slotify.catalog.days_off_added";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> workingHoursSet;
+
+    private readonly Counter<long> daysOffAdded;
 
     private readonly Counter<long> workingHoursReads;
 
@@ -122,6 +126,10 @@ internal sealed class CatalogMetrics
             WorkingHoursSetName,
             unit: "{week}",
             description: "Weekly working hours replacements by outcome");
+        daysOffAdded = meter.CreateCounter<long>(
+            DaysOffAddedName,
+            unit: "{day_off}",
+            description: "Day off additions by outcome");
         workingHoursReads = meter.CreateCounter<long>(
             WorkingHoursReadsName,
             unit: "{read}",
@@ -149,6 +157,15 @@ internal sealed class CatalogMetrics
         {
             WorkingHoursSetOutcome.Success => "success",
             WorkingHoursSetOutcome.Invalid => "invalid",
+            _ => "not_found",
+        }));
+
+    public void DayOffAdded(DayOffAddOutcome outcome) =>
+        daysOffAdded.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            DayOffAddOutcome.Success => "success",
+            DayOffAddOutcome.Invalid => "invalid",
+            DayOffAddOutcome.Overlap => "overlap",
             _ => "not_found",
         }));
 
@@ -332,6 +349,14 @@ internal enum BusinessRegistrationOutcome
     Success,
     Invalid,
     Duplicate,
+}
+
+internal enum DayOffAddOutcome
+{
+    Success,
+    Invalid,
+    Overlap,
+    NotFound,
 }
 
 internal enum WorkingHoursSetOutcome
