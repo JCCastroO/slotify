@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using Slotify.Catalog.Contracts;
 
 namespace Slotify.Catalog.Application;
 
@@ -183,6 +184,25 @@ internal sealed class CatalogMetrics
         {
             { OperationTag, "is_owner_of" },
             { OutcomeTag, isOwner ? "owner" : "not_owner" },
+        });
+
+    public void SchedulingDataRead(SchedulingReadStatus status) =>
+        contractCalls.Add(1, new TagList
+        {
+            { OperationTag, "get_scheduling_data" },
+            {
+                OutcomeTag, status switch
+                {
+                    SchedulingReadStatus.Found => "found",
+                    SchedulingReadStatus.InvalidRange => "invalid_range",
+                    SchedulingReadStatus.BusinessNotFound => "business_not_found",
+                    SchedulingReadStatus.ServiceNotFound => "service_not_found",
+                    SchedulingReadStatus.ServiceInactive => "service_inactive",
+                    SchedulingReadStatus.ProfessionalNotFound => "professional_not_found",
+                    SchedulingReadStatus.ProfessionalInactive => "professional_inactive",
+                    _ => "professional_does_not_offer_service",
+                }
+            },
         });
 
     public void WorkingHoursSet(WorkingHoursSetOutcome outcome) =>

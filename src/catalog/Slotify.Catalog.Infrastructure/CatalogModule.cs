@@ -24,6 +24,7 @@ public static class CatalogModule
         builder.EnrichNpgsqlDbContext<CatalogDbContext>(settings => settings.DisableRetry = true);
         builder.Services.AddScoped<IBusinessRepository, BusinessRepository>();
         builder.Services.AddScoped<IBusinessOwnershipReader, BusinessOwnershipReader>();
+        builder.Services.AddScoped<ISchedulingReader, SchedulingReader>();
         builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<IProfessionalRepository, ProfessionalRepository>();
         builder.Services.AddScoped<IWeeklyScheduleRepository, WeeklyScheduleRepository>();
