@@ -422,6 +422,31 @@ public class CatalogRetryRegressionTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task RemoveDayOff_succeeds_instead_of_404_when_the_commit_outcome_is_unknown()
+    {
+        var (connectionString, businessId, _, professionalIds) = await SeedAsync(professionals: 1);
+        var seeded = await AddDayOffAsync(connectionString, new Faults(), new MetricsProbe(CatalogMetrics.DaysOffAddedName), businessId, professionalIds[0], "2027-01-04", "2027-01-08");
+        Assert.True(seeded.TryGetValue(out var dayOff));
+        var faults = new Faults { FailAfterNextCommit = true };
+        var probe = new MetricsProbe(CatalogMetrics.DaysOffRemovalsName);
+
+        await using var context = NewContext(connectionString, faults);
+        var handler = new RemoveDayOffHandler(
+            new BusinessRepository(context),
+            new ProfessionalRepository(context),
+            new DayOffRepository(context),
+            context,
+            probe.Metrics,
+            NullLogger<RemoveDayOffHandler>.Instance);
+        var result = await handler.Handle(new RemoveDayOff(OwnerId, businessId, professionalIds[0], dayOff.Id), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(0L, await ScalarAsync(connectionString, "SELECT count(*) FROM catalog.days_off"));
+        Assert.Equal(1, faults.TransactionsStarted);
+        probe.AssertRecordedOnce("success");
+    }
+
+    [Fact]
     public async Task AddDayOff_overlap_runs_the_work_once_and_is_not_retried()
     {
         var (connectionString, businessId, _, professionalIds) = await SeedAsync(professionals: 1);

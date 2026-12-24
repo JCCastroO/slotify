@@ -217,6 +217,9 @@ public class AddDayOffHandlerTests
         public Task<IReadOnlyList<DayOff>> ListAsync(Guid businessId, Guid professionalId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<bool> RemoveAsync(Guid businessId, Guid professionalId, Guid id, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Persisted && Added?.Id == id);
     }
