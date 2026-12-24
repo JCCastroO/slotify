@@ -71,6 +71,15 @@ public static class CatalogErrors
         return error;
     }
 
+    public static string IntervalMessage =>
+        $"The interval must start before it ends, use HH:mm in multiples of {WorkingInterval.StepMinutes} minutes and end at {WorkingInterval.LatestEnd:HH:mm} at the latest.";
+
+    public static CatalogException InvalidInterval(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("catalog.validation.invalid_interval", "The working hours are not valid.", fieldErrors);
+
+    public static CatalogException IntervalsOverlap(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("catalog.validation.intervals_overlap", "The working hours have overlapping intervals.", fieldErrors);
+
     public static CatalogException BusinessInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.business_invalid", "The business is not valid.", fieldErrors);
 
