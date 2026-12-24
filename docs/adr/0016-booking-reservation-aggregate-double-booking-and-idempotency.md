@@ -8,8 +8,9 @@
   0009 (service copy rule), 0011 and 0012 (transactions port), 0014 (`btree_gist`, constraint names),
   0015 (slot calculation, contracts, routes, `Slotify.Booking` meter)
 - **Refines ADR 0015** (it left these open, see its "Not decided here" line): the Booking error code
-  style and the code of the unknown-zone failure (Q9), and the code of a missing business (Q10). ADR 0015
-  is not edited by this ADR; #151 and #152 follow the codes below
+  style and the code of the unknown-zone failure (ADR 0015 section 5 and section 7), and the code of a
+  missing business (ADR 0015 section 7 and its open question 6). ADR 0015 is not edited by this ADR; until
+  open question 10 below is answered, #151, #152 and the other dependent tasks follow the codes of this ADR
 - Number: **0016 is provisional.** It is the next free number at the time of writing; numbers are assigned at
   merge time, so the file may be renamed if another ADR lands first
 - Human approval: **Approved by: [pending human review]. Date: [pending]**. The decisions below marked
@@ -34,7 +35,7 @@ All rows are proposals until the approval line above is filled.
 | Q8 | Constraint to error | `23P01` on `ex_bookings_no_overlap` is translated, by constraint name, to `Result.Error` `booking.conflict.slot_taken` inside `IBookingUnitOfWork.SaveChangesAsync`. It is a value, so the execution strategy never retries it. An unmapped `23P01` still propagates (section 5) |
 | Q9 | Idempotency hash | SHA-256 over a versioned canonical string of `businessId`, `serviceId`, `professionalId` and the `startsAt` **instant in UTC** (section 7). Not the raw body, not the key, not the client id |
 | Q10 | Idempotency key format **[confirmed]** | `Idempotency-Key`: visible ASCII only (0x21 to 0x7E), 1 to 100 characters, case-sensitive, no trimming. Anything else, a missing header, or more than one header value is 400 `booking.validation.idempotency_key_required` |
-| Q11 | Response storage | The JSON of the original 201 body, in `response_body jsonb`, written in the same transaction. A replay returns it verbatim with 201 and the same `Location`, whatever happened to the booking since (section 7) |
+| Q11 | Response storage | The JSON of the original 201 body, in `response_body jsonb`, written in the same transaction. A replay returns equivalent JSON (same values; `jsonb` may reorder keys and drop whitespace) with 201 and a `Location` rebuilt from the stored id, whatever happened to the booking since (section 7) |
 | Q12 | Key retention | Keys older than 24 h are deleted by a small hosted service every 15 minutes, `created_at` via `TimeProvider` (section 7). **[choice]** the 15 minutes |
 | Q13 | Lock target and mode | Cancel and reschedule lock the **booking row** with `SELECT ... FOR NO KEY UPDATE`, the mode of ADR 0014 Q3. No advisory lock. Create takes no row lock; it is serialized by the idempotency key row and by the exclusion constraint (section 8) |
 | Q14 | Lock order | Only one explicit lock exists in any flow (the booking row), so there is no lock order to violate. The ownership read and the Catalog read happen before the transaction, never inside it (section 8) |
@@ -109,7 +110,8 @@ an explicit EF value converter, never by enum ordinal. `ck_bookings_status` chec
   aggregate unchanged on failure. #175 adds the `pending` transitions; it must not change this table.
 - Step 6 does not create `pending`, but `Cancel` and the "active" definition already treat it correctly.
   Cancelling a `pending` booking has no 2-hour rule (spec step 9); that rule belongs to #175, so until then
-  the handler rejects it as `booking_not_active` because no `pending` row can exist.
+  the `pending` branch of `Cancel` is unreachable until #175 creates `pending` rows, and #175 owns its
+  behavior and tests.
 
 ### 3. Persistence (Q3, Q6, Q7)
 
@@ -324,10 +326,28 @@ joined by `\n`, UTF-8 encoded, SHA-256 (32 bytes, stored as `bytea`). Reasons:
 - Not the raw JSON body: property order, whitespace and casing must not change the outcome.
 - Not the key (it is already the row identity), and not `client_id` (already in the primary key).
 - `v1` lets the format change later without false matches.
-- `startsAt` is a grid time (15-minute grid), so seconds are always `00`; an offset with seconds precision is
-  rejected as `invalid_starts_at` before hashing.
+- `startsAt` is a grid time (15-minute grid), so seconds are always `00`. Any non-zero seconds, any
+  fractional seconds, and an offset with seconds precision are rejected as 400 `invalid_starts_at` before
+  hashing. Nothing is silently truncated, so a request never turns into `slot_not_offered` by rounding.
 
-**Algorithm.** One `READ COMMITTED` transaction through `IBookingTransactions`:
+**Order of the create handler.** The replay check comes before every other read, so a retry never depends
+on the current state of Catalog:
+
+1. At the edge: validate the header and the body (400s).
+2. **Replay fast path, outside the transaction:** a plain read of `(client_id, idempotency_key)`. Row found
+   with `response_body` set: same `request_hash` returns the saved body as `Replayed` (201); a different
+   hash returns 409 `idempotency_key_reused`. The Catalog is not called. This is what makes a retry after a
+   timeout return the original 201 even if, meanwhile, the service was deactivated, the schedule changed or
+   the start time passed.
+3. Row not found: `ISchedulingReadContract` read and the offered-slot check (section 10), mapped as in
+   section 4.
+4. The transaction below. It stays authoritative: step 2 is only an optimization and a guard against a
+   stale Catalog read for retries. If a concurrent request with the same key was in flight at step 2 (not yet
+   committed, so not visible), this request reaches the transaction, waits on the insert of step 1 below, and
+   then replays or returns `idempotency_key_reused` from step 3 below. If that first request rolled back,
+   this one inserts the key and creates the booking from its own Catalog read.
+
+**Algorithm (the transaction).** One `READ COMMITTED` transaction through `IBookingTransactions`:
 
 1. `INSERT INTO booking.idempotency_keys (...) VALUES (...) ON CONFLICT DO NOTHING`, run as raw SQL and the
    rows affected are read. If another transaction is inserting the same key, PostgreSQL waits for it to finish.
@@ -336,7 +356,7 @@ joined by `\n`, UTF-8 encoded, SHA-256 (32 bytes, stored as `bytea`). Reasons:
    (constraint translation), then store the response body in the same row (an `UPDATE`) and commit. The
    response is built from the aggregate; it is the body of section 11.
 3. Not inserted: read the existing row in a new statement (it is visible now). Same `request_hash`:
-   return the saved body as a `Replayed` outcome (the API answers 201 with the same `Location`). Different
+   return the saved body as a `Replayed` outcome (the API answers 201 with a `Location` rebuilt from the stored id). Different
    hash: `booking.conflict.idempotency_key_reused` (409).
 
 A failed creation (`slot_taken`, a business rule, an exception) rolls back the key with the booking, so the client
@@ -344,8 +364,9 @@ can try again with the same key (spec). A request that arrives while the first i
 and then replays its result, so 20 simultaneous identical requests give 20 responses with one booking id and
 one row (spec step 7).
 
-**Response storage.** The body is stored as it was sent in the original 201 (section 11), not rebuilt from
-the row. A replay therefore always shows the booking as it was created; to see the current state the client
+**Response storage.** The body is stored as the original 201 body (section 11), not rebuilt from the row.
+Stored as `jsonb`, so a replay is equivalent JSON, not byte-identical (key order and whitespace may differ;
+the values are the same). The `Location` header is not stored; it is rebuilt from `id`. A replay therefore always shows the booking as it was created; to see the current state the client
 calls `GET /v1/booking/bookings/{id}`. The stored body has ids, instants (UTC), the copied service fields and
 the status; no names of people (LGPD), and it is deleted with the key.
 
@@ -424,6 +445,10 @@ offered slot of that professional. Failures map as in section 4. Inside `work`:
   of such a move is unknown and the strategy reruns the delegate, the rerun sees the new start as current; a
   window check first would answer 422 for a reschedule that actually succeeded. With step 3 first, the rerun
   returns success, unchanged.
+- Consequence of that order, accepted: a reschedule whose target equals the current start and professional
+  returns 200 unchanged even when the booking has already started or the client's window is closed, where a
+  real move would be 422. Nothing is written, so no rule is bypassed in effect; the alternative (window
+  checks first) would break the commit-unknown rerun described above.
 - The booking's own current time is not a conflict: the offered-slot check ignores busy periods, the fast
   path excludes the booking's own id, and an exclusion constraint does not compare a row with the version of
   itself it replaces, so a 15-minute move inside the old slot works.
@@ -446,7 +471,8 @@ fake of ADR 0011 task A (`FakeBookingTransactions`) and with the commit-intercep
 ### 10. The accepted check-then-act gap (Q16)
 
 The create and reschedule handlers call `ISchedulingReadContract` (and `IBusinessOwnership`) **before**
-`IBookingTransactions.ExecuteAsync`, and these reads are not repeated on a retry. Between the Catalog
+`IBookingTransactions.ExecuteAsync` (for create, only after the replay fast path of section 7 found no
+key), and these reads are not repeated on a retry. Between the Catalog
 read and the commit (normally milliseconds; at worst the retry budget of section 6, a few seconds), the owner
 can deactivate the service, change the working hours or add a day off. The booking is still created.
 
@@ -576,7 +602,7 @@ closed sets, never ids, keys or names.
 - The C# type is `Reservation` while everything users see says "booking". New developers will ask; the
   answer is this ADR and CS0118.
 - Create is one `INSERT ... ON CONFLICT` plus one booking insert plus one `UPDATE` of the key row in a single
-  transaction; a retried client request costs one extra read.
+  transaction; a retried client request costs one read of the key and no Catalog call (replay fast path).
 - A crashed client that retries with the same key within 24 h always gets the same booking; after 24 h the key is
   forgotten and only the constraint protects the slot.
 - Cancel, reschedule and their retries are safe after an unknown commit without a verification query, but the
@@ -612,5 +638,5 @@ closed sets, never ids, keys or names.
    holder's transaction is short). Add `SET LOCAL lock_timeout` (mapped to 503 or a retry), or leave it?
 10. **Q21 changes a code proposed in ADR 0015** (`booking.slots.unknown_time_zone` to
     `booking.business.unknown_time_zone`). Confirm, and say whether ADR 0015's text should be edited in this PR
-    or when #151 lands.
+    or when #151 lands. Until answered, #151, #152 and the other dependent tasks follow ADR 0016's codes.
 11. **Numbering.** 0016 is provisional and is assigned at merge time.
