@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<CatalogMetrics>();
         services.AddScoped<IBusinessOwnership, BusinessOwnership>();
+        services.AddScoped<ISchedulingReadContract, SchedulingReadContract>();
         return services.AddMediatR(configuration =>
             configuration.RegisterServicesFromAssembly(typeof(AssemblyReference).Assembly));
     }
