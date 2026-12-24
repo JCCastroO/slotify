@@ -178,6 +178,8 @@ public class ListDaysOffHandlerTests
             return Task.FromResult(Stored);
         }
 
+        public Task<bool> RemoveAsync(Guid businessId, Guid professionalId, Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -18,6 +18,11 @@ internal sealed class DayOffRepository(CatalogDbContext context) : IDayOffReposi
             .ThenBy(dayOff => dayOff.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<bool> RemoveAsync(Guid businessId, Guid professionalId, Guid id, CancellationToken cancellationToken) =>
+        await context.DaysOff
+            .Where(dayOff => dayOff.Id == id && dayOff.BusinessId == businessId && dayOff.ProfessionalId == professionalId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
         context.DaysOff.AsNoTracking().AnyAsync(dayOff => dayOff.Id == id, cancellationToken);
 }

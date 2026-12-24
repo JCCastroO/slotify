@@ -51,6 +51,9 @@ public static class CatalogErrors
     public static CatalogException ProfessionalNotFound { get; } =
         new("catalog.not_found.professional", "The professional was not found.");
 
+    public static CatalogException DayOffNotFound { get; } =
+        new("catalog.not_found.day_off", "The day off was not found.");
+
     public static string NameMessage =>
         $"The name must have between 1 and {BusinessName.MaxLength} characters and no control characters.";
 
