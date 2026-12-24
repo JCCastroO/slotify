@@ -41,6 +41,8 @@ internal sealed class CatalogMetrics
 
     public const string DaysOffAddedName = "slotify.catalog.days_off_added";
 
+    public const string DaysOffListsName = "slotify.catalog.days_off_lists";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
@@ -48,6 +50,8 @@ internal sealed class CatalogMetrics
     private readonly Counter<long> workingHoursSet;
 
     private readonly Counter<long> daysOffAdded;
+
+    private readonly Counter<long> daysOffLists;
 
     private readonly Counter<long> workingHoursReads;
 
@@ -130,6 +134,10 @@ internal sealed class CatalogMetrics
             DaysOffAddedName,
             unit: "{day_off}",
             description: "Day off additions by outcome");
+        daysOffLists = meter.CreateCounter<long>(
+            DaysOffListsName,
+            unit: "{list}",
+            description: "Day off list reads by outcome");
         workingHoursReads = meter.CreateCounter<long>(
             WorkingHoursReadsName,
             unit: "{read}",
@@ -166,6 +174,14 @@ internal sealed class CatalogMetrics
             DayOffAddOutcome.Success => "success",
             DayOffAddOutcome.Invalid => "invalid",
             DayOffAddOutcome.Overlap => "overlap",
+            _ => "not_found",
+        }));
+
+    public void DaysOffListed(DayOffListOutcome outcome) =>
+        daysOffLists.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            DayOffListOutcome.Success => "success",
+            DayOffListOutcome.Invalid => "invalid",
             _ => "not_found",
         }));
 
@@ -356,6 +372,13 @@ internal enum DayOffAddOutcome
     Success,
     Invalid,
     Overlap,
+    NotFound,
+}
+
+internal enum DayOffListOutcome
+{
+    Success,
+    Invalid,
     NotFound,
 }
 

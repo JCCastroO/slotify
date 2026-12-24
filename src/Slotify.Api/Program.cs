@@ -95,6 +95,7 @@ app.MapCatalogUnassignService();
 app.MapCatalogSetWorkingHours();
 app.MapCatalogGetWorkingHours();
 app.MapCatalogAddDayOff();
+app.MapCatalogListDaysOff();
 
 app.Run();
 

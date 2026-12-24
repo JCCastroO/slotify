@@ -92,6 +92,12 @@ public static class CatalogErrors
     public static CatalogException DayOffInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.day_off_invalid", "The day off is not valid.", fieldErrors);
 
+    public static string DayOffFilterRangeMessage =>
+        $"The to date must not be before the from date, and the range can have at most {DayOff.MaxDays} days.";
+
+    public static CatalogException DayOffRangeInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
+        new("catalog.validation.day_off_range_invalid", "The days off range is not valid.", fieldErrors);
+
     public static CatalogException BusinessInvalid(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.business_invalid", "The business is not valid.", fieldErrors);
 
