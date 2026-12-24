@@ -6,7 +6,7 @@ using Slotify.Catalog.Domain;
 namespace Slotify.Catalog.Application;
 
 public sealed record SetWorkingHours(Guid OwnerId, Guid BusinessId, Guid ProfessionalId, IReadOnlyList<DayInput>? Days)
-    : IRequest<Result>;
+    : IRequest<Result<WeeklySchedule>>;
 
 internal sealed class SetWorkingHoursHandler(
     IBusinessRepository businesses,
@@ -15,9 +15,9 @@ internal sealed class SetWorkingHoursHandler(
     ICatalogUnitOfWork unitOfWork,
     ICatalogTransactions transactions,
     CatalogMetrics metrics,
-    ILogger<SetWorkingHoursHandler> logger) : IRequestHandler<SetWorkingHours, Result>
+    ILogger<SetWorkingHoursHandler> logger) : IRequestHandler<SetWorkingHours, Result<WeeklySchedule>>
 {
-    public async Task<Result> Handle(SetWorkingHours request, CancellationToken cancellationToken)
+    public async Task<Result<WeeklySchedule>> Handle(SetWorkingHours request, CancellationToken cancellationToken)
     {
         var result = await transactions.ExecuteAsync(
             ct => ReplaceAsync(request, ct),
@@ -25,44 +25,44 @@ internal sealed class SetWorkingHoursHandler(
             cancellationToken);
 
         Record(request, result);
-        return result.IsSuccess ? Result.Success() : Result.Error(result.Exception!);
+        return result;
     }
 
-    private async Task<Result<int>> ReplaceAsync(SetWorkingHours request, CancellationToken cancellationToken)
+    private async Task<Result<WeeklySchedule>> ReplaceAsync(SetWorkingHours request, CancellationToken cancellationToken)
     {
         var business = await businesses.GetByIdAsync(request.BusinessId, cancellationToken);
         if (business is null || business.OwnerId != request.OwnerId)
         {
-            return Result.Error<int>(CatalogErrors.BusinessNotFound);
+            return Result.Error<WeeklySchedule>(CatalogErrors.BusinessNotFound);
         }
 
         var professional = await professionals.GetForUpdateAsync(business.Id, request.ProfessionalId, cancellationToken);
         if (professional is null)
         {
-            return Result.Error<int>(CatalogErrors.ProfessionalNotFound);
+            return Result.Error<WeeklySchedule>(CatalogErrors.ProfessionalNotFound);
         }
 
         var schedule = new WeeklySchedule(business.Id, professional.Id);
         var replaced = schedule.Replace(request.Days);
         if (!replaced.IsSuccess)
         {
-            return Result.Error<int>(replaced.Exception!);
+            return Result.Error<WeeklySchedule>(replaced.Exception!);
         }
 
         await schedules.ReplaceAsync(schedule, cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        return saved.IsSuccess ? Result.Success(schedule.Intervals.Count) : Result.Error<int>(saved.Exception!);
+        return saved.IsSuccess ? Result.Success(schedule) : Result.Error<WeeklySchedule>(saved.Exception!);
     }
 
-    private void Record(SetWorkingHours request, Result<int> result)
+    private void Record(SetWorkingHours request, Result<WeeklySchedule> result)
     {
-        if (result.TryGetValue(out var count))
+        if (result.TryGetValue(out var saved))
         {
             metrics.WorkingHoursSet(WorkingHoursSetOutcome.Success);
             logger.LogInformation(
                 "Working hours of professional {ProfessionalId} replaced with {IntervalCount} intervals",
                 request.ProfessionalId,
-                count);
+                saved.Intervals.Count);
             return;
         }
 

@@ -41,7 +41,7 @@ public class SetWorkingHoursHandlerTests
         new(7, [new IntervalInput("10:00", "14:00")]),
     ];
 
-    private Task<Result> Set(IReadOnlyList<DayInput>? days, Guid? ownerId = null, Guid? businessId = null, Guid? professionalId = null) =>
+    private Task<Result<WeeklySchedule>> Set(IReadOnlyList<DayInput>? days, Guid? ownerId = null, Guid? businessId = null, Guid? professionalId = null) =>
         new SetWorkingHoursHandler(
             new FakeBusinesses(business),
             new FakeProfessionals(business, professional, calls),
@@ -69,6 +69,8 @@ public class SetWorkingHoursHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal(["begin", "lock-professional", "replace", "save", "commit"], calls);
         Assert.Equal(3, schedules.Replaced!.Intervals.Count);
+        Assert.True(result.TryGetValue(out var returned));
+        Assert.Same(schedules.Replaced, returned);
         AssertCounted("success");
     }
 
