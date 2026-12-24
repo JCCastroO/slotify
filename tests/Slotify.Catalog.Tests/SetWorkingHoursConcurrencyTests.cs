@@ -23,7 +23,7 @@ public class SetWorkingHoursConcurrencyTests(PostgresFixture postgres)
     private static CatalogMetrics NewMetrics() =>
         new(new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<System.Diagnostics.Metrics.IMeterFactory>());
 
-    private static async Task<Result> SetAsync(
+    private static async Task<Result<WeeklySchedule>> SetAsync(
         string connectionString,
         Guid businessId,
         Guid professionalId,
@@ -160,7 +160,7 @@ public class SetWorkingHoursConcurrencyTests(PostgresFixture postgres)
     public async Task A_second_put_waits_for_the_professional_lock_and_the_result_is_exactly_the_last_week()
     {
         var (connectionString, businessId, professionalId) = await SeedAsync();
-        Task<Result>? second = null;
+        Task<Result<WeeklySchedule>>? second = null;
 
         var first = await SetAsync(
             connectionString,

@@ -30,6 +30,7 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Booking API for local businesses, with protection against double booking.",
     });
     options.AddBearerSecurity();
+    options.AddWorkingHoursExamples();
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
@@ -91,6 +92,7 @@ app.MapCatalogReadServices();
 app.MapCatalogReadProfessionals();
 app.MapCatalogAssignService();
 app.MapCatalogUnassignService();
+app.MapCatalogSetWorkingHours();
 
 app.Run();
 
