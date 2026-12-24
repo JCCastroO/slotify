@@ -80,6 +80,10 @@ public static class CatalogErrors
     public static CatalogException IntervalsOverlap(IReadOnlyDictionary<string, string[]> fieldErrors) =>
         new("catalog.validation.intervals_overlap", "The working hours have overlapping intervals.", fieldErrors);
 
+    public static CatalogException DayOffOverlap { get; } = new(
+        "catalog.conflict.day_off_overlap",
+        "The professional already has a day off that overlaps this range.");
+
     public static string DayOffRangeMessage =>
         $"The end date must not be before the start date, and the range can have at most {DayOff.MaxDays} days.";
 

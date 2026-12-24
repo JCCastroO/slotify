@@ -26,6 +26,7 @@ public static class CatalogModule
         builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<IProfessionalRepository, ProfessionalRepository>();
         builder.Services.AddScoped<IWeeklyScheduleRepository, WeeklyScheduleRepository>();
+        builder.Services.AddScoped<IDayOffRepository, DayOffRepository>();
         builder.Services.AddScoped<ICatalogUnitOfWork>(services => services.GetRequiredService<CatalogDbContext>());
 
         builder.Services.AddScoped<ICatalogTransactions>(services => services.GetRequiredService<CatalogDbContext>());

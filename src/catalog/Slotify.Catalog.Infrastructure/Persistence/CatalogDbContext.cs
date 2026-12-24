@@ -22,6 +22,8 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
 
     public DbSet<WorkingInterval> WorkingIntervals => Set<WorkingInterval>();
 
+    public DbSet<DayOff> DaysOff => Set<DayOff>();
+
     async Task<Result> ICatalogUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
@@ -90,14 +92,21 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.HasPostgresExtension("citext");
+        modelBuilder.HasPostgresExtension("btree_gist");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogDbContext).Assembly);
     }
 
     private static bool TryGetConflict(DbUpdateException exception, out CatalogException conflict)
     {
-        if (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres)
+        if (exception.InnerException is PostgresException postgres)
         {
-            return UniqueViolationErrors.TryGet(postgres.ConstraintName, out conflict);
+            switch (postgres.SqlState)
+            {
+                case PostgresErrorCodes.UniqueViolation:
+                    return UniqueViolationErrors.TryGet(postgres.ConstraintName, out conflict);
+                case PostgresErrorCodes.ExclusionViolation:
+                    return ExclusionViolationErrors.TryGet(postgres.ConstraintName, out conflict);
+            }
         }
 
         conflict = null!;
