@@ -35,9 +35,13 @@ internal sealed class CatalogMetrics
 
     public const string ProfessionalsStatusChangedName = "slotify.catalog.professionals_status_changed";
 
+    public const string WorkingHoursSetName = "slotify.catalog.working_hours_set";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
+
+    private readonly Counter<long> workingHoursSet;
 
     private readonly Counter<long> servicesEdited;
 
@@ -110,6 +114,10 @@ internal sealed class CatalogMetrics
             ServiceUnassignmentsName,
             unit: "{unassignment}",
             description: "Service unassignments from professionals by outcome");
+        workingHoursSet = meter.CreateCounter<long>(
+            WorkingHoursSetName,
+            unit: "{week}",
+            description: "Weekly working hours replacements by outcome");
         servicesEdited = meter.CreateCounter<long>(
             ServicesEditedName,
             unit: "{service}",
@@ -127,6 +135,14 @@ internal sealed class CatalogMetrics
             unit: "{professional}",
             description: "Professional deactivations and reactivations by action and outcome");
     }
+
+    public void WorkingHoursSet(WorkingHoursSetOutcome outcome) =>
+        workingHoursSet.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            WorkingHoursSetOutcome.Success => "success",
+            WorkingHoursSetOutcome.Invalid => "invalid",
+            _ => "not_found",
+        }));
 
     public void ProfessionalStatusChanged(StatusAction action, StatusOutcome outcome) =>
         professionalsStatusChanged.Add(1, StatusTags(action, outcome));
@@ -306,4 +322,11 @@ internal enum BusinessRegistrationOutcome
     Success,
     Invalid,
     Duplicate,
+}
+
+internal enum WorkingHoursSetOutcome
+{
+    Success,
+    Invalid,
+    NotFound,
 }
