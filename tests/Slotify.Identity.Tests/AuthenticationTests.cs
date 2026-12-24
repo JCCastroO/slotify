@@ -235,23 +235,22 @@ public class AuthenticationTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Every_v1_endpoint_declares_a_policy_or_allows_anonymous_access()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_endpoint_has_a_policy_or_is_on_the_public_allow_list(bool development)
     {
-        await using var factory = ApiFactory.Create(Environments.Production);
+        await using var factory = ApiFactory.Create(development ? Environments.Development : Environments.Production, development ? await postgres.CreateDatabaseAsync() : null);
         _ = factory.CreateClient();
 
         var endpoints = factory.Services.GetServices<EndpointDataSource>().SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/", StringComparison.Ordinal))
             .ToList();
 
         Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/v1/identity/sign-in");
-        var undeclared = endpoints.Where(endpoint =>
-            endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
-            && !endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => !string.IsNullOrEmpty(data.Policy)))
-            .Select(endpoint => endpoint.RoutePattern.RawText);
-        Assert.Empty(undeclared);
+        Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/health/live");
+        Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/health/ready");
+        Assert.Empty(EndpointAuthCoverage.FindViolations(endpoints));
     }
 
     [Theory]
