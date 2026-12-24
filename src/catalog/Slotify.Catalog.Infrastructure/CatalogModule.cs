@@ -25,6 +25,7 @@ public static class CatalogModule
         builder.Services.AddScoped<IBusinessRepository, BusinessRepository>();
         builder.Services.AddScoped<IBusinessOwnershipReader, BusinessOwnershipReader>();
         builder.Services.AddScoped<ISchedulingReader, SchedulingReader>();
+        builder.Services.AddScoped<IOfferedServicesReader, OfferedServicesReader>();
         builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<IProfessionalRepository, ProfessionalRepository>();
         builder.Services.AddScoped<IWeeklyScheduleRepository, WeeklyScheduleRepository>();

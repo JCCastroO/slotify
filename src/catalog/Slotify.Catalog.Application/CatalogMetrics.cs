@@ -48,6 +48,8 @@ internal sealed class CatalogMetrics
 
     public const string ContractCallsName = "slotify.catalog.contract_calls";
 
+    public const string OfferedServicesReadsName = "slotify.catalog.offered_services_reads";
+
     public const string OperationTag = "operation";
 
     public const string ActionTag = "action";
@@ -55,6 +57,8 @@ internal sealed class CatalogMetrics
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> contractCalls;
+
+    private readonly Counter<long> offeredServicesReads;
 
     private readonly Counter<long> workingHoursSet;
 
@@ -141,6 +145,10 @@ internal sealed class CatalogMetrics
             ContractCallsName,
             unit: "{call}",
             description: "Calls from other modules through the Catalog contracts by operation and outcome");
+        offeredServicesReads = meter.CreateCounter<long>(
+            OfferedServicesReadsName,
+            unit: "{read}",
+            description: "Offered services reads by outcome");
         workingHoursSet = meter.CreateCounter<long>(
             WorkingHoursSetName,
             unit: "{week}",
@@ -306,6 +314,9 @@ internal sealed class CatalogMetrics
             BusinessReadOutcome.Found => "found",
             _ => "not_found",
         }));
+
+    public void OfferedServicesRead(ReadOutcome outcome) =>
+        offeredServicesReads.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome == ReadOutcome.Found ? "success" : "not_found"));
 
     public void ServiceRead(ReadOutcome outcome) => serviceReads.Add(1, ReadOutcomeTag(outcome));
 
