@@ -20,6 +20,8 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
 
     public DbSet<Professional> Professionals => Set<Professional>();
 
+    public DbSet<WorkingInterval> WorkingIntervals => Set<WorkingInterval>();
+
     async Task<Result> ICatalogUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
         try

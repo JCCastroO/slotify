@@ -174,6 +174,52 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Slotify.Catalog.Domain.WorkingInterval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<short>("Day")
+                        .HasColumnType("smallint")
+                        .HasColumnName("day_of_week");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time(0)")
+                        .HasColumnName("end_time");
+
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("professional_id");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time(0)")
+                        .HasColumnName("start_time");
+
+                    b.HasKey("Id")
+                        .HasName("pk_working_intervals");
+
+                    b.HasIndex("BusinessId", "ProfessionalId")
+                        .HasDatabaseName("ix_working_intervals_business_professional");
+
+                    b.HasIndex("ProfessionalId", "Day", "Start")
+                        .IsUnique()
+                        .HasDatabaseName("ux_working_intervals_professional_day_start");
+
+                    b.ToTable("working_intervals", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_working_intervals_day_of_week", "day_of_week BETWEEN 1 AND 7");
+
+                            t.HasCheckConstraint("ck_working_intervals_grid", "date_part('minute', start_time)::int % 5 = 0 AND date_part('second', start_time) = 0 AND date_part('minute', end_time)::int % 5 = 0 AND date_part('second', end_time) = 0");
+
+                            t.HasCheckConstraint("ck_working_intervals_range", "start_time < end_time AND end_time <= '23:55'");
+                        });
+                });
+
             modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
                 {
                     b.HasOne("Slotify.Catalog.Domain.Business", null)
@@ -211,6 +257,17 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_services_businesses");
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.WorkingInterval", b =>
+                {
+                    b.HasOne("Slotify.Catalog.Domain.Professional", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProfessionalId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_working_intervals_professionals");
                 });
 
             modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
