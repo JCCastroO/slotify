@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+using Slotify.Booking.Domain;
+
+namespace Slotify.Booking.Infrastructure.Persistence;
+
+internal sealed class ReservationRepository(BookingDbContext context) : IReservationRepository
+{
+    public void Add(Reservation reservation) => context.Reservations.Add(reservation);
+
+    public Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        context.Reservations.AsNoTracking().FirstOrDefaultAsync(reservation => reservation.Id == id, cancellationToken);
+
+    public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
+        context.Reservations
+            .FromSqlInterpolated($"SELECT * FROM booking.bookings WHERE id = {id} FOR NO KEY UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
+        IReadOnlyCollection<Guid> professionalIds,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var active = ReservationStatuses.Active.ToArray();
+        var fromUtc = from.ToUniversalTime();
+        var toUtc = to.ToUniversalTime();
+        return await context.Reservations
+            .AsNoTracking()
+            .Where(reservation => professionalIds.Contains(reservation.ProfessionalId)
+                && reservation.StartsAt < toUtc
+                && reservation.EndsAt > fromUtc
+                && active.Contains(reservation.Status))
+            .OrderBy(reservation => reservation.StartsAt)
+            .Select(reservation => new BusyPeriod(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt))
+            .ToListAsync(cancellationToken);
+    }
+}
