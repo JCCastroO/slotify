@@ -21,6 +21,7 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -55,6 +56,40 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("businesses", "catalog", t =>
                         {
                             t.HasCheckConstraint("ck_businesses_name_length", "char_length(name) BETWEEN 1 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.DayOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("ProfessionalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("professional_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_days_off");
+
+                    b.HasIndex("BusinessId", "ProfessionalId")
+                        .HasDatabaseName("ix_days_off_business_professional");
+
+                    b.ToTable("days_off", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_days_off_range", "start_date <= end_date AND end_date - start_date <= 365");
                         });
                 });
 
@@ -218,6 +253,17 @@ namespace Slotify.Catalog.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_working_intervals_range", "start_time < end_time AND end_time <= '23:55'");
                         });
+                });
+
+            modelBuilder.Entity("Slotify.Catalog.Domain.DayOff", b =>
+                {
+                    b.HasOne("Slotify.Catalog.Domain.Professional", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProfessionalId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_days_off_professionals");
                 });
 
             modelBuilder.Entity("Slotify.Catalog.Domain.Professional", b =>
