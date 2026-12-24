@@ -16,24 +16,24 @@ All rows are proposals until the approval line above is filled.
 
 | # | Question | Decision |
 |---|----------|----------|
-| Q1 | Aggregate split | Three aggregates, each with its own repository in `Catalog.Domain`: `Professional` (unchanged), `WeeklySchedule` (one per professional, owns child `WorkingInterval` rows) and `DayOff` (one aggregate per range). Neither is a child of `Professional`: it is loaded on every edit, assign and reactivate, and the schedule has its own concurrency rule (same reasoning as ADR 0009 section 1, no god aggregate). They reference the professional by id only |
+| Q1 | Aggregate split | Three aggregates, each with its own repository in `Catalog.Domain`: `Professional` (unchanged), `WeeklySchedule` (one per professional, a **virtual root**: it has no table or id of its own and is rooted at the professional id; it owns the `WorkingInterval` rows) and `DayOff` (one aggregate per range). Neither is a child of `Professional`: it is loaded on every edit, assign and reactivate, and the schedule has its own concurrency rule (same reasoning as ADR 0009 section 1, no god aggregate). They reference the professional by id only. **Departs from the architect note** ("one aggregate per professional" with its own root row): EF cannot map an entity over a `GROUP BY`, so the realistic mapping is a collection of `WorkingInterval` entities loaded by `professional_id` (section 3), wrapped by the domain type `WeeklySchedule` |
 | Q2 | Lock target | The **professional row** (`catalog.professionals`), through a new `IProfessionalRepository.GetForUpdateAsync(businessId, professionalId)`. Not the business row: schedules do not touch the 100/50 limits, and the business lock would serialize unrelated owners' work |
 | Q3 | Lock mode **(deviation)** | `SELECT ... FOR NO KEY UPDATE`, not the literal `FOR UPDATE` of the issue. It is still a row lock on the professional row, and it is that lock which serializes two week replacements (two `FOR NO KEY UPDATE` on the same row conflict). `FOR UPDATE` would also conflict with the `FOR KEY SHARE` lock that FK checks take, so a concurrent assign (`professional_services` FK) or a day-off insert (`days_off` FK) would block for no reason. Nothing here changes the professional's key, so the weaker mode is enough. The human approves this wording change |
-| Q4 | Lock order | One lock only: the professional row. Order inside `work`: lock, then not found, validate, delete-and-insert, save. A handler that ever needs the business row too must take **business first, then professional**. Day-off add and delete do **not** take the professional lock (Q15): the exclusion constraint is their serialization |
+| Q4 | Lock order | One lock only: the professional row. Order inside `work`: lock, then not found, validate, delete-and-insert, save. A handler that ever needs the business row too must take **business first, then professional**. The spec's "lock the professional row first" applies to **week replacement only**. Day-off add and delete do **not** take the professional lock (Q15): the exclusion constraint is their serialization |
 | Q5 | Day-of-week encoding | `smallint` ISO 1 (Monday) to 7 (Sunday) in the database, with `ck_working_intervals_day_of_week` (`BETWEEN 1 AND 7`). JSON uses lower-case English names (`monday` to `sunday`). .NET `DayOfWeek` has Sunday = 0, so the mapping is one explicit function in the domain (`IsoDay`), with a test for all 7 values and for Sunday |
 | Q6 | Inactive professional | The schedule and days off stay editable, consistent with ADR 0010 Q10. Booking already refuses inactive professionals (ADR 0010 Q9) |
 | Q7 | Interval rules | Times are local to the business, multiples of 5 minutes, `start < end`, no crossing midnight, so **the latest end is 23:55** (spec) and the earliest start is 00:00. **[choice]** at most **4 intervals per day** (a lunch break is the gap between two). Touching intervals (`end == next start`) are allowed. A day missing from the list has no work. Duplicate `day` entries in one body are `invalid_interval` on the second entry. At most 7 days |
 | Q8 | Day-off rules | A range of local dates, both ends included. One day uses the same date twice. **The 366-day rule is `end_date - start_date + 1 <= 366`**, which in SQL is `end_date - start_date <= 365`. Days off of one professional cannot overlap. A day off in the past is accepted (no requirement to forbid it; a later decision can add it) |
 | Q9 | Day-off reason **[choice]** | **No reason or note field.** A free-text reason ("surgery", "sick leave") is health data about a professional under LGPD, and nothing in the product needs it. Adding it later needs its own ADR (legal basis, retention, erasure) |
 | Q10 | Error codes | See the table in section 5. ADR 0004 table unchanged: validation 400, conflict 409, not found 404 |
-| Q11 | Constraint names | `pk_weekly_schedules`, `pk_working_intervals`, `pk_days_off`, `fk_*` composite to `professionals`, `ck_working_intervals_*`, `ck_days_off_range`, `ex_days_off_no_overlap`, plus `ux_working_intervals_schedule_day_start` (section 3). Prefixes follow the repo (`pk_/ux_/ck_/fk_/ak_/ix_`) plus `ex_` for exclusion constraints (new, recorded here) |
+| Q11 | Constraint names | `pk_working_intervals`, `pk_days_off`, `fk_*` composite to `professionals`, `ck_working_intervals_*`, `ck_days_off_range`, `ex_days_off_no_overlap`, plus `ux_working_intervals_professional_day_start` (section 3). Prefixes follow the repo (`pk_/ux_/ck_/fk_/ak_/ix_`) plus `ex_` for exclusion constraints (new, recorded here) |
 | Q12 | `btree_gist` convention | Each module that needs it declares `HasPostgresExtension("btree_gist")` itself (`CREATE EXTENSION IF NOT EXISTS` is idempotent, so migrations are independent of merge order). It is installed in **`public`**, like `citext`, so its operator classes are on every module's `search_path` (in `catalog`, Booking's constraint could not find the `uuid` opclass). No `Down` drops it. Shared with #160 |
 | Q13 | Raw SQL constraints and drift | EF does not model exclusion constraints, so they are raw SQL in the migration and not in the snapshot (the drift risk ADR 0008 rejected for expression indexes). Mitigation: a Testcontainers test asserts `pg_constraint` has `ex_days_off_no_overlap` with `contype = 'x'`, and that a raw overlapping insert fails with `23P01` |
-| Q14 | Commit-unknown strategy (ADR 0011 section 5) | #131 replace week: `ExecuteAsync` with `verifySucceeded: null` (delete-and-insert of the same body is idempotent). #136 add day off: `verifySucceeded` checks the day-off id exists, else a retry after a committed insert hits `pk_days_off` and returns 500 (bug class of ADR 0012). #138 delete: `verifySucceeded` checks the row is gone (Q18) |
+| Q14 | Commit-unknown strategy (ADR 0011 section 5) | #131 replace week: `ExecuteAsync` with `verifySucceeded: null` (delete-and-insert of the same body is idempotent). #136 add day off: `verifySucceeded` checks the day-off id exists, else a retry after a committed insert hits `pk_days_off` and returns 500 (bug class of ADR 0012). #138 delete: `T` carries the deleted day-off id, and `verifySucceeded` checks that row is gone (Q18) |
 | Q15 | Day-off concurrency | No application lock. Two overlapping inserts are serialized by `ex_days_off_no_overlap`: one commits, the other gets `23P01`, which `CatalogDbContext.TryGetConflict` maps by constraint name to `Result.Error` `catalog.conflict.day_off_overlap` (a value, so the strategy never retries it, ADR 0011 section 3). Any unmapped `23P01` still propagates. An in-handler overlap check may be added only as a fast path, never as the guard |
-| Q16 | Metric names | On meter `Slotify.Catalog` (section 6): `slotify.catalog.working_hours_set`, `working_hours_reads`, `days_off_added`, `days_off_listed`, `days_off_removed`, each with an `outcome` tag |
+| Q16 | Metric names | On meter `Slotify.Catalog` (section 6): `slotify.catalog.working_hours_sets`, `working_hours_reads`, `days_off_added`, `days_off_lists`, `days_off_removals`, each with an `outcome` tag |
 | Q17 | JSON contract | Five routes under `/v1/catalog/businesses/{businessId}/professionals/{professionalId}`, policy `owner`, shapes in section 4 |
-| Q18 | Repeated `DELETE /days-off/{id}` | **404** `catalog.not_found.day_off`, not idempotent 204. Reason: it is a delete of a specific resource by id; 404 tells a client that its id is stale or wrong (a day off of another professional or business gives the same 404, so existence is not leaked), and #138 already states it. This differs from ADR 0010 unassign (204), where the target is a relationship the client wants to be absent. A commit-unknown retry would wrongly return 404 for a delete that succeeded, so `verifySucceeded` checks the row is gone (Q14). A concurrent delete by someone else after the first check also becomes 404 |
+| Q18 | Repeated `DELETE /days-off/{id}` | **404** `catalog.not_found.day_off`, not idempotent 204. Reason: it is a delete of a specific resource by id; 404 tells a client that its id is stale or wrong (a day off of another professional or business gives the same 404, so existence is not leaked), and #138 already states it. This differs from ADR 0010 unassign (204), where the target is a relationship the client wants to be absent. A commit-unknown retry would wrongly return 404 for a delete that succeeded, so `verifySucceeded` checks the row is gone (Q14). Mechanics: `IDayOffRepository.RemoveAsync` runs `ExecuteDeleteAsync` and returns the row count; 0 rows is `catalog.not_found.day_off` as a `Result.Error` value. A tracked `Remove` is not used: a 0-row delete would raise `DbUpdateConcurrencyException`, which `TryGetConflict` does not map (it maps only a `PostgresException` inside `DbUpdateException`), so it would surface as a 500. A concurrent delete by someone else also becomes 404 |
 
 ## Context
 
@@ -50,14 +50,14 @@ All rows are proposals until the approval line above is filled.
 
 ### 1. Domain (Catalog.Domain)
 
-- `WeeklySchedule`: id, `BusinessId`, `ProfessionalId`, list of `WorkingInterval` (day, start, end).
+- `WeeklySchedule`: virtual root with no id of its own; `BusinessId`, `ProfessionalId`, list of `WorkingInterval` (id, day, start, end), loaded by `professional_id`.
   `WeeklySchedule.Replace(IReadOnlyList<DayInput>)` returns `Result`: validates the whole body, and on
   failure the aggregate is unchanged. Times are `TimeOnly` (minute precision, multiples of 5).
 - `DayOff`: id, `BusinessId`, `ProfessionalId`, `StartDate`, `EndDate` (`DateOnly`).
   `DayOff.Create(...)` returns `Result<DayOff>`; id by `Guid.CreateVersion7()` inside the factory
   (ADR 0009 section 1).
-- Repositories: `IWeeklyScheduleRepository` (`GetByProfessionalAsync`, `Add`), `IDayOffRepository`
-  (`GetByIdAsync`, `ListAsync(professionalId, from, to)`, `Add`, `Remove`).
+- Repositories: `IWeeklyScheduleRepository` (`GetByProfessionalAsync`, `ReplaceAsync(schedule)`, which issues the DELETE before the INSERT, section 2), `IDayOffRepository`
+  (`GetByIdAsync`, `ListAsync(professionalId, from, to)`, `Add`, `RemoveAsync(businessId, professionalId, id)` returning `Task<bool>`: `true` when one row was deleted, `false` when 0 rows. It uses `ExecuteDeleteAsync`, not a tracked `Remove`, so there is no `DbUpdateConcurrencyException`).
   Domain references no EF Core or ASP.NET Core (architecture test).
 - No time zone logic here: dates and times are local to the business (spec). The zone lives on the
   business (step 5).
@@ -71,7 +71,7 @@ All rows are proposals until the approval line above is filled.
    No row gives 404 (business or professional; a foreign owner's business is also 404, ADR 0009).
    The owner check on the business uses the existing read, outside the lock.
 2. Validate and build the new week (400 on failure, nothing written, previous week intact).
-3. Delete the professional's `working_intervals`, insert the new ones, save, commit.
+3. Delete the professional's `working_intervals` with `ExecuteDeleteAsync` **first**, then insert the new ones, save, commit. The DELETE must precede the INSERT, otherwise an idempotent re-PUT of the same body would hit `ux_working_intervals_professional_day_start`.
 
 Two concurrent PUTs queue on step 1, so the second sees the first's committed week and replaces it:
 the result is exactly one of the two bodies, never a mix. Re-running after a commit-unknown rewrites
@@ -135,7 +135,7 @@ GUIDs. Times `"HH:mm"`, dates `"yyyy-MM-dd"`. Field keys in 400 responses use th
 | `PUT /working-hours` | 200 saved week | 400 `invalid_interval`, `intervals_overlap`; 401; 403; 404 business/professional |
 | `GET /working-hours` | 200 | 401; 403; 404 |
 | `POST /days-off` | 201 day off (no `Location`: there is no GET by id) | 400 `day_off_invalid`; 401; 403; 404; 409 `day_off_overlap` |
-| `GET /days-off?from=&to=` | 200 | 400 missing or invalid `from`/`to`, or `to` before `from`; 401; 403; 404 |
+| `GET /days-off?from=&to=` | 200 | 400 `day_off_range_invalid`; 401; 403; 404 |
 | `DELETE /days-off/{dayOffId}` | 204 | 401; 403; 404 business/professional/day off |
 
 `PUT /working-hours` request and 200/GET response (same shape, the week round-trips identically; days
@@ -173,7 +173,7 @@ ordered monday to sunday, intervals by `start`; an empty week is `{ "days": [] }
 ```
 
 The `{items}` envelope follows ADR 0010. The range of `from`/`to` is capped at 366 days (same rule as
-a day off, so the listing cannot be used to scan the whole table); a larger range is 400. Pagination
+a day off, so the listing cannot be used to scan the whole table); a larger range (`to - from + 1 > 366`) is 400 `catalog.validation.day_off_range_invalid`. Pagination
 is out of scope. Endpoints declare `ProducesProblem` for each status above (ADR 0004 point 5).
 
 ### 5. Error codes (Q10)
@@ -184,13 +184,14 @@ Codes follow ADR 0001 (`<module>.<category>.<name>`), constants in `CatalogError
 |------|------|------|------------|
 | 400 | `catalog.validation.invalid_interval` | Unknown day, duplicate day, off-grid time, `start >= end`, end after 23:55, more than 4 intervals on a day, malformed `HH:mm` | `days[i].intervals[j]` (or `days[i].day`, `days[i].intervals` for the count) |
 | 400 | `catalog.validation.intervals_overlap` | Two intervals of the same day overlap (touching is allowed) | `days[i].intervals[j]` (the later one) |
-| 400 | `catalog.validation.day_off_invalid` | Missing or malformed date, end before start, more than 366 days | `startDate`, `endDate` |
+| 400 | `catalog.validation.day_off_invalid` | `POST /days-off`: missing or malformed date, end before start, more than 366 days | `startDate`, `endDate` |
+| 400 | `catalog.validation.day_off_range_invalid` | `GET /days-off`: missing or malformed `from`/`to`, `to` before `from`, or `to - from + 1 > 366` | `from`, `to` |
 | 404 | `catalog.not_found.day_off` | Day off does not exist, or belongs to another professional/business | none |
 | 409 | `catalog.conflict.day_off_overlap` | `23P01` on `ex_days_off_no_overlap` | none |
 
 Business and professional 404s reuse the existing codes. When a body has several problems the first
 in document order is reported per key; `invalid_interval` wins over `intervals_overlap` for the same
-interval. These are all 400 (shape of the input) and not 422, as in ADR 0009.
+interval. These are all 400 (input shape, ADR 0004 table), not 422. A malformed JSON body or an invalid GUID in the route falls to ADR 0004's `bad_request` (framework `BadHttpRequestException`). A well-formed JSON string that is not a valid `HH:mm` (for example `"9am"`) is `invalid_interval`, not `bad_request`: `start` and `end` are bound as strings and parsed by the domain, so the field key points at the interval. Same for dates: a string that is not `yyyy-MM-dd` is `day_off_invalid` (or `day_off_range_invalid` on the listing).
 
 ### 6. Application and metrics (Q16)
 
@@ -199,13 +200,13 @@ the final `Result` (ADR 0011 section 4), outcome by error identity:
 
 | Counter | `outcome` values |
 |---------|------------------|
-| `slotify.catalog.working_hours_set` | `success`, `invalid`, `not_found` |
+| `slotify.catalog.working_hours_sets` | `success`, `invalid`, `not_found` |
 | `slotify.catalog.working_hours_reads` | `success`, `not_found` |
 | `slotify.catalog.days_off_added` | `success`, `invalid`, `overlap`, `not_found` |
-| `slotify.catalog.days_off_listed` | `success`, `invalid`, `not_found` |
-| `slotify.catalog.days_off_removed` | `success`, `not_found` |
+| `slotify.catalog.days_off_lists` | `success`, `invalid`, `not_found` |
+| `slotify.catalog.days_off_removals` | `success`, `not_found` |
 
-`invalid` covers both `invalid_interval` and `intervals_overlap` (they are separate `error_code`s on
+Names follow the existing `CatalogMetrics` style (`*_added`, `*_reads`, `*_lists`, plural nouns like `service_assignments`). #131 and #138 say `working_hours_set` and `days_off_removed`; this ADR renames them to the plural form. Each is a new `*Name` constant in `CatalogMetrics`, and the `outcome` tag value comes from `OutcomeTag`. `invalid` covers the 400 validation codes, including `invalid_interval`, `intervals_overlap`, `day_off_invalid` and `day_off_range_invalid` (they are separate `error_code`s on
 the API failure counter, ADR 0004 point 6). Logs: ids, counts and outcome only. Never dates of a day
 off together with a reason (there is none, Q9), and no interval contents.
 
@@ -271,4 +272,5 @@ off together with a reason (there is none, Q9), and no interval contents.
 4. **Section 4.** The 366-day cap on the `from`/`to` listing range is an addition not in the spec. Keep, or leave the listing unbounded.
 5. **Section 3.** No `weekly_schedules` root table (the professional row is the lock). Confirm.
 6. **Q11.** `ex_` is a new constraint prefix in the repo.
-7. Whether a `Location` header on `POST /days-off` is wanted later would require a `GET /days-off/{id}`, not in the spec.
+7. **Numbering.** 0014 may be renumbered at merge if another ADR lands first.
+8. Whether a `Location` header on `POST /days-off` is wanted later would require a `GET /days-off/{id}`, not in the spec.
