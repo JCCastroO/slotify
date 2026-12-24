@@ -37,4 +37,14 @@ public class CatalogApplicationTests
         Assert.DoesNotContain(references, name => name.StartsWith("Slotify.Identity", StringComparison.Ordinal));
         Assert.DoesNotContain(references, name => name == "Slotify.Catalog.Infrastructure");
     }
+
+    [Fact]
+    public void Catalog_contracts_expose_business_ownership_and_reference_no_package_or_project()
+    {
+        var contracts = Modules.LoadAssembly("Catalog", "Contracts");
+
+        Assert.Contains(contracts.GetExportedTypes(), type => type.FullName == "Slotify.Catalog.Contracts.IBusinessOwnership");
+        Assert.Empty(SolutionFiles.SourcePackageReferences()["Slotify.Catalog.Contracts"]);
+        Assert.Empty(SolutionFiles.ModuleProjectReferences()["Slotify.Catalog.Contracts"]);
+    }
 }

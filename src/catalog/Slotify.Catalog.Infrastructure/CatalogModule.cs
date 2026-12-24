@@ -23,6 +23,7 @@ public static class CatalogModule
         // Retry is configured by UseCatalogNpgsql (ADR 0011); Aspire must not add a second strategy.
         builder.EnrichNpgsqlDbContext<CatalogDbContext>(settings => settings.DisableRetry = true);
         builder.Services.AddScoped<IBusinessRepository, BusinessRepository>();
+        builder.Services.AddScoped<IBusinessOwnershipReader, BusinessOwnershipReader>();
         builder.Services.AddScoped<IServiceRepository, ServiceRepository>();
         builder.Services.AddScoped<IProfessionalRepository, ProfessionalRepository>();
         builder.Services.AddScoped<IWeeklyScheduleRepository, WeeklyScheduleRepository>();

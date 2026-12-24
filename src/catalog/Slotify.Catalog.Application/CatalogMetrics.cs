@@ -45,9 +45,15 @@ internal sealed class CatalogMetrics
 
     public const string DaysOffRemovalsName = "slotify.catalog.days_off_removals";
 
+    public const string ContractCallsName = "slotify.catalog.contract_calls";
+
+    public const string OperationTag = "operation";
+
     public const string ActionTag = "action";
 
     public const string OutcomeTag = "outcome";
+
+    private readonly Counter<long> contractCalls;
 
     private readonly Counter<long> workingHoursSet;
 
@@ -130,6 +136,10 @@ internal sealed class CatalogMetrics
             ServiceUnassignmentsName,
             unit: "{unassignment}",
             description: "Service unassignments from professionals by outcome");
+        contractCalls = meter.CreateCounter<long>(
+            ContractCallsName,
+            unit: "{call}",
+            description: "Calls from other modules through the Catalog contracts by operation and outcome");
         workingHoursSet = meter.CreateCounter<long>(
             WorkingHoursSetName,
             unit: "{week}",
@@ -167,6 +177,13 @@ internal sealed class CatalogMetrics
             unit: "{professional}",
             description: "Professional deactivations and reactivations by action and outcome");
     }
+
+    public void OwnershipChecked(bool isOwner) =>
+        contractCalls.Add(1, new TagList
+        {
+            { OperationTag, "is_owner_of" },
+            { OutcomeTag, isOwner ? "owner" : "not_owner" },
+        });
 
     public void WorkingHoursSet(WorkingHoursSetOutcome outcome) =>
         workingHoursSet.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
