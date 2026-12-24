@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Slotify.Booking.Application;
+using Slotify.Booking.Domain;
 using Slotify.Booking.Infrastructure.Persistence;
 
 namespace Slotify.Booking.Infrastructure;
@@ -18,6 +19,8 @@ public static class BookingModule
         builder.Services.AddDbContext<BookingDbContext>((services, options) =>
             options.UseBookingNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
         builder.EnrichNpgsqlDbContext<BookingDbContext>();
+
+        builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 
         return builder;
     }

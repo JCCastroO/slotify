@@ -4,6 +4,12 @@ namespace Slotify.Booking.Domain;
 
 public sealed class Reservation
 {
+    private Reservation()
+    {
+        ServiceName = null!;
+        Currency = null!;
+    }
+
     private Reservation(
         Guid id,
         Guid businessId,
