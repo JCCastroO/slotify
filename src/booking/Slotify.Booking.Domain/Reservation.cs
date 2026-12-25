@@ -4,6 +4,8 @@ namespace Slotify.Booking.Domain;
 
 public sealed class Reservation
 {
+    private static readonly TimeSpan ClientChangeWindow = TimeSpan.FromHours(2);
+
     private Reservation()
     {
         ServiceName = null!;
@@ -94,7 +96,7 @@ public sealed class Reservation
             createdAt.ToUniversalTime());
     }
 
-    public Result Cancel(Guid cancelledBy, DateTimeOffset now)
+    public Result Cancel(Guid cancelledBy, BookingActor actor, DateTimeOffset now)
     {
         ThrowIfEmpty(cancelledBy, nameof(cancelledBy));
 
@@ -106,10 +108,63 @@ public sealed class Reservation
                 return Result.Error(BookingErrors.BookingNotActive);
         }
 
+        var allowed = CheckChangeAllowed(actor, now, applyWindow: Status == ReservationStatus.Confirmed);
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
         Status = ReservationStatus.Cancelled;
         CancelledAt = now.ToUniversalTime();
         CancelledBy = cancelledBy;
         Version++;
+        return Result.Success();
+    }
+
+    public Result Reschedule(BookingActor actor, DateTimeOffset newStartsAt, Guid? newProfessionalId, DateTimeOffset now)
+    {
+        if (newProfessionalId == Guid.Empty)
+        {
+            throw new ArgumentException("The id must not be empty.", nameof(newProfessionalId));
+        }
+
+        if (Status != ReservationStatus.Confirmed)
+        {
+            return Result.Error(BookingErrors.BookingNotActive);
+        }
+
+        var startsAt = newStartsAt.ToUniversalTime();
+        var professionalId = newProfessionalId ?? ProfessionalId;
+        if (startsAt == StartsAt && professionalId == ProfessionalId)
+        {
+            return Result.Success();
+        }
+
+        var allowed = CheckChangeAllowed(actor, now, applyWindow: true);
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        StartsAt = startsAt;
+        EndsAt = startsAt.AddMinutes(DurationMinutes);
+        ProfessionalId = professionalId;
+        Version++;
+        return Result.Success();
+    }
+
+    private Result CheckChangeAllowed(BookingActor actor, DateTimeOffset now, bool applyWindow)
+    {
+        if (now >= StartsAt)
+        {
+            return Result.Error(BookingErrors.BookingAlreadyStarted);
+        }
+
+        if (applyWindow && actor == BookingActor.Client && now > StartsAt - ClientChangeWindow)
+        {
+            return Result.Error(BookingErrors.ChangeWindowClosed);
+        }
+
         return Result.Success();
     }
 

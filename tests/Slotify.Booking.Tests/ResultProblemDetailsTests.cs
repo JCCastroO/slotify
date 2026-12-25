@@ -66,6 +66,27 @@ public class ResultProblemDetailsTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(ChangeRuleErrors))]
+    public async Task Cancel_and_reschedule_errors_map_to_their_agreed_status(BookingException error, int status)
+    {
+        await using var factory = FactoryReturning(error, new CapturingLoggerProvider());
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/booking/ping");
+
+        Assert.Equal(status, (int)response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(error.Code, body.GetProperty("code").GetString());
+    }
+
+    public static TheoryData<BookingException, int> ChangeRuleErrors() => new()
+    {
+        { BookingErrors.ChangeWindowClosed, 422 },
+        { BookingErrors.BookingAlreadyStarted, 422 },
+        { BookingErrors.BookingNotActive, 409 },
+    };
+
     [Fact]
     public async Task Unauthorized_category_maps_to_401_with_a_bearer_challenge_and_the_error_message()
     {

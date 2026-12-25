@@ -265,7 +265,7 @@ public class CreateBookingHandlerTests
     public async Task A_cancelled_booking_does_not_block()
     {
         var cancelled = Existing(At(10), At(11));
-        cancelled.Cancel(ClientId, Now);
+        cancelled.Cancel(ClientId, BookingActor.Owner, Now);
         reservations.Stored.Add(cancelled);
 
         Assert.True((await Book()).IsSuccess);

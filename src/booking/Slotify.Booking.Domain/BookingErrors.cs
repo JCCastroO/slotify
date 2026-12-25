@@ -8,6 +8,12 @@ public static class BookingErrors
     public static BookingException BookingNotActive { get; } =
         new("booking.conflict.booking_not_active", "The booking is no longer active.");
 
+    public static BookingException ChangeWindowClosed { get; } =
+        new("booking.business.change_window_closed", "A client can change a booking only until 2 hours before it starts.");
+
+    public static BookingException BookingAlreadyStarted { get; } =
+        new("booking.business.booking_already_started", "The booking has already started.");
+
     public static BookingException UnknownTimeZone { get; } =
         new("booking.slots.unknown_time_zone", "The business time zone is not known.");
 
