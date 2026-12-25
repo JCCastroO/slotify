@@ -11,6 +11,7 @@ namespace Slotify.Booking.Tests;
 public class ReservationPersistenceTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Start = new(2030, 5, 6, 10, 0, 0, TimeSpan.FromHours(-3));
+    private static readonly DateTimeOffset Epoch = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset CreatedAt = new(2030, 5, 1, 9, 0, 0, TimeSpan.FromHours(2));
 
     private static BookingDbContext NewContext(string connectionString)
@@ -383,7 +384,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await SaveAsync(connectionString, NewReservation(Guid.NewGuid(), from.AddMinutes(30)));
 
         await using var context = NewContext(connectionString);
-        var periods = await new ReservationRepository(context).ListBusyPeriodsAsync([professional], from, to, default);
+        var periods = await new ReservationRepository(context).ListBusyPeriodsAsync([professional], from, to, Epoch, default);
 
         Assert.Equal(
             [straddlesFrom.StartsAt, inside.StartsAt, pending.StartsAt, straddlesTo.StartsAt],
@@ -400,7 +401,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await SaveAsync(connectionString, NewReservation(professional, Start.AddMinutes(-45)));
 
         await using var context = NewContext(connectionString);
-        var periods = await new ReservationRepository(context).ListBusyPeriodsAsync([professional], Start, Start.AddHours(2), default);
+        var periods = await new ReservationRepository(context).ListBusyPeriodsAsync([professional], Start, Start.AddHours(2), Epoch, default);
 
         Assert.Empty(periods);
     }
@@ -418,8 +419,8 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await using var context = NewContext(connectionString);
         var repository = new ReservationRepository(context);
 
-        var periods = await repository.ListBusyPeriodsAsync([one, two], Start.AddHours(-1), Start.AddHours(1), default);
-        var none = await repository.ListBusyPeriodsAsync([], Start.AddHours(-1), Start.AddHours(1), default);
+        var periods = await repository.ListBusyPeriodsAsync([one, two], Start.AddHours(-1), Start.AddHours(1), Epoch, default);
+        var none = await repository.ListBusyPeriodsAsync([], Start.AddHours(-1), Start.AddHours(1), Epoch, default);
 
         Assert.Equal(new[] { one, two }.Order(), periods.Select(period => period.ProfessionalId).Order());
         Assert.Empty(none);

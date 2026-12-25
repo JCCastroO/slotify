@@ -28,11 +28,20 @@ public interface IReservationRepository
         Guid? excludingBookingId,
         CancellationToken cancellationToken);
 
+    Task<int> ExpireOverduePendingAsync(
+        Guid professionalId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        Guid? excludingBookingId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,
         DateTimeOffset to,
+        DateTimeOffset now,
         CancellationToken cancellationToken);
 }

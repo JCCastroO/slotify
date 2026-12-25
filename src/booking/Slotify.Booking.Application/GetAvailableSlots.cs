@@ -45,12 +45,14 @@ internal sealed class GetAvailableSlotsHandler(
         }
 
         var days = data.Professionals.Select(professional => professional.ToDay(date)).ToArray();
+        var now = time.GetUtcNow();
         var busy = days.Length == 0
             ? []
             : await reservations.ListBusyPeriodsAsync(
                 days.Select(day => day.ProfessionalId).ToArray(),
                 new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1),
                 new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(2),
+                now,
                 cancellationToken);
 
         var calculated = SlotCalculator.Calculate(
@@ -59,7 +61,7 @@ internal sealed class GetAvailableSlotsHandler(
             days,
             busy,
             TimeSpan.FromMinutes(data.Service.DurationMinutes),
-            time.GetUtcNow());
+            now);
         if (!calculated.TryGetValue(out var slots))
         {
             logger.LogError(

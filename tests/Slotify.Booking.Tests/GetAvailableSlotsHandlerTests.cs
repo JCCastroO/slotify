@@ -268,12 +268,15 @@ public class GetAvailableSlotsHandlerTests
         public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<int> ExpireOverduePendingAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
             DateTimeOffset from,
-            DateTimeOffset to,
+            DateTimeOffset to, DateTimeOffset now,
             CancellationToken cancellationToken)
         {
             RequestedProfessionals = professionalIds;

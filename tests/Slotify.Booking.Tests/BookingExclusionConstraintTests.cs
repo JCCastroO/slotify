@@ -230,10 +230,13 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
         public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, CancellationToken cancellationToken) =>
             Task.FromResult(false);
 
+        public Task<int> ExpireOverduePendingAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.ExpireOverduePendingAsync(professionalId, start, end, excludingBookingId, now, cancellationToken);
+
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
             keepLock ? inner.LockProfessionalAsync(professionalId, cancellationToken) : Task.CompletedTask;
 
-        public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(IReadOnlyCollection<Guid> professionalIds, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
-            inner.ListBusyPeriodsAsync(professionalIds, from, to, cancellationToken);
+        public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(IReadOnlyCollection<Guid> professionalIds, DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.ListBusyPeriodsAsync(professionalIds, from, to, now, cancellationToken);
     }
 }

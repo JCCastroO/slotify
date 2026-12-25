@@ -110,6 +110,7 @@ internal sealed class CreateBookingHandler(
         var created = ToCreated(reservation);
         var constraintRejected = false;
         var replayed = false;
+        var expiredInline = 0;
         var requestHash = IdempotencyRequestHash.Compute(request.BusinessId, request.ServiceId, request.ProfessionalId, startsAtUtc);
 
         var result = await transactions.ExecuteAsync(
@@ -117,6 +118,7 @@ internal sealed class CreateBookingHandler(
             {
                 constraintRejected = false;
                 replayed = false;
+                expiredInline = 0;
                 if (!await idempotencyKeys.TryInsertAsync(request.ClientId, idempotencyKey, requestHash, ct))
                 {
                     var entry = await idempotencyKeys.GetAsync(request.ClientId, idempotencyKey, ct)
@@ -131,6 +133,13 @@ internal sealed class CreateBookingHandler(
                         ?? throw new InvalidOperationException("A committed idempotency key has no saved response."));
                 }
 
+                expiredInline = await reservations.ExpireOverduePendingAsync(
+                    reservation.ProfessionalId,
+                    reservation.StartsAt,
+                    reservation.EndsAt,
+                    null,
+                    now,
+                    ct);
                 if (await reservations.HasActiveOverlapAsync(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt, null, ct))
                 {
                     return Result.Error<CreatedBooking>(BookingErrors.SlotTaken);
@@ -150,6 +159,11 @@ internal sealed class CreateBookingHandler(
             },
             null,
             cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            metrics.BookingsExpired(BookingMetrics.InlineExpirySource, expiredInline);
+        }
 
         if (replayed && result.TryGetValue(out var replay))
         {

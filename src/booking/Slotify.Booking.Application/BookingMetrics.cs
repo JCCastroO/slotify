@@ -15,6 +15,14 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string BookingsRescheduledName = "slotify.booking.bookings_rescheduled";
 
+    public const string BookingsExpiredName = "slotify.booking.bookings_expired";
+
+    public const string SourceTag = "source";
+
+    public const string InlineExpirySource = "inline";
+
+    public const string JobExpirySource = "job";
+
     public const string BookingTransitionsName = "slotify.booking.booking_transitions";
 
     public const string FromTag = "from";
@@ -44,6 +52,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     private readonly Counter<long> bookingsRescheduled;
 
     private readonly Counter<long> slotSearches;
+
+    private readonly Counter<long> bookingsExpired;
 
     private readonly Counter<long> bookingTransitions;
 
@@ -84,6 +94,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             SlotSearchesName,
             unit: "{search}",
             description: "Available slot searches by outcome");
+        bookingsExpired = meter.CreateCounter<long>(
+            BookingsExpiredName,
+            unit: "{booking}",
+            description: "Pending bookings expired, by source (inline or job)");
         bookingTransitions = meter.CreateCounter<long>(
             BookingTransitionsName,
             unit: "{transition}",
@@ -105,6 +119,14 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     public void IdempotencyKeysRemoved(long count) => idempotencyKeysDeleted.Add(count);
 
     public void DeadlockRetried() => deadlockRetries.Add(1);
+
+    public void BookingsExpired(string source, long count)
+    {
+        if (count > 0)
+        {
+            bookingsExpired.Add(count, new KeyValuePair<string, object?>(SourceTag, source));
+        }
+    }
 
     public void BookingTransitioned(ReservationStatus from, ReservationStatus to) =>
         bookingTransitions.Add(
