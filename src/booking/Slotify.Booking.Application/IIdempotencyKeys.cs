@@ -9,4 +9,6 @@ public interface IIdempotencyKeys
     Task<IdempotencyEntry?> GetAsync(Guid clientId, string key, CancellationToken cancellationToken);
 
     Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken);
+
+    Task<int> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, int batchSize, CancellationToken cancellationToken);
 }

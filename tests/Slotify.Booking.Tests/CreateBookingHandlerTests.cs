@@ -425,6 +425,8 @@ public class CreateBookingHandlerTests
                 ? new IdempotencyEntry(hash, Responses.GetValueOrDefault(key))
                 : null);
 
+        public Task<int> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, int batchSize, CancellationToken cancellationToken) => Task.FromResult(0);
+
         public Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken)
         {
             Responses[key] = response;

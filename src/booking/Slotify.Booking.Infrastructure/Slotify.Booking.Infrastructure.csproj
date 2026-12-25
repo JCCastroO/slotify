@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Slotify.Booking.Application\Slotify.Booking.Application.csproj" />
     <ProjectReference Include="..\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
+    <ProjectReference Include="..\..\Slotify.ServiceDefaults\Slotify.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>

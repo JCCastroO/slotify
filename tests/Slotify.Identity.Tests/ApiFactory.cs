@@ -13,6 +13,7 @@ internal static class ApiFactory
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("Cleanup:Enabled", "false");
             builder.UseSetting("RateLimiting:Register:PermitLimit", RaisedPermitLimit);
             builder.UseSetting("RateLimiting:SignIn:PermitLimit", RaisedPermitLimit);
             if (signingKey is not null)

@@ -11,6 +11,7 @@ internal static class ApiFactory
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("Cleanup:Enabled", "false");
             builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
             builder.UseSetting("RateLimiting:Register:PermitLimit", "10000");
             builder.UseSetting("RateLimiting:SignIn:PermitLimit", "10000");

@@ -55,5 +55,21 @@ internal sealed class IdempotencyKeys(BookingDbContext context) : IIdempotencyKe
         }
     }
 
+    public async Task<int> DeleteCreatedBeforeAsync(DateTimeOffset cutoff, int batchSize, CancellationToken cancellationToken)
+    {
+        var utcCutoff = cutoff.ToUniversalTime();
+        return await context.Database.ExecuteSqlAsync(
+            $"""
+            DELETE FROM booking.idempotency_keys
+            WHERE ctid IN (
+                SELECT ctid FROM booking.idempotency_keys
+                WHERE created_at < {utcCutoff}
+                ORDER BY created_at
+                LIMIT {batchSize}
+                FOR UPDATE SKIP LOCKED)
+            """,
+            cancellationToken);
+    }
+
     private sealed record StoredEntry(byte[] RequestHash, string? ResponseBody);
 }
