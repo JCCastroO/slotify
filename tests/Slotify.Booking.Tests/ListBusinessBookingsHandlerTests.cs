@@ -167,6 +167,8 @@ public class ListBusinessBookingsHandlerTests
         public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) => Task.CompletedTask;
+
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
             DateTimeOffset from,

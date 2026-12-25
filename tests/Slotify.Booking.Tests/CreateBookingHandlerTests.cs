@@ -404,6 +404,8 @@ public class CreateBookingHandlerTests
                 && reservation.StartsAt < end
                 && reservation.EndsAt > start));
 
+        public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) => Task.CompletedTask;
+
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
             DateTimeOffset from,

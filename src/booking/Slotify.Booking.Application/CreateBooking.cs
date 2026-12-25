@@ -135,6 +135,7 @@ internal sealed class CreateBookingHandler(
                     return Result.Error<CreatedBooking>(BookingErrors.SlotTaken);
                 }
 
+                await reservations.LockProfessionalAsync(reservation.ProfessionalId, ct);
                 reservations.Add(reservation);
                 var saved = await unitOfWork.SaveChangesAsync(ct);
                 constraintRejected = !saved.IsSuccess;

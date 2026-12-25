@@ -72,6 +72,11 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
                 cancellationToken);
     }
 
+    public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
+        context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({professionalId.ToString()}, 0))",
+            cancellationToken);
+
     public async Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,
