@@ -63,15 +63,20 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
         Assert.True(poolSize < maxConnections, $"Maximum Pool Size {poolSize} must stay below max_connections {maxConnections}");
     }
 
-    private static async Task<HttpStatusCode> BookAsync(HttpClient client, CreateBookingEndpointTests.Scenario scenario, string token, string key, string? startsAt = null)
+    private static async Task<(HttpStatusCode Status, Guid Id)> BookWithIdAsync(HttpClient client, CreateBookingEndpointTests.Scenario scenario, string token, string key, string? startsAt = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, CreateBookingEndpointTests.Url(scenario.Business));
         request.Headers.Add("Idempotency-Key", key);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = JsonContent.Create(CreateBookingEndpointTests.Body(scenario, startsAt));
         using var response = await client.SendAsync(request);
-        return response.StatusCode;
+        var text = await response.Content.ReadAsStringAsync();
+        using var body = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+        return (response.StatusCode, body.RootElement.TryGetProperty("id", out var id) ? id.GetGuid() : Guid.Empty);
     }
+
+    private static async Task<HttpStatusCode> BookAsync(HttpClient client, CreateBookingEndpointTests.Scenario scenario, string token, string? key = null, string? startsAt = null) =>
+        (await BookWithIdAsync(client, scenario, token, key ?? Guid.NewGuid().ToString(), startsAt)).Status;
 
     private static async Task<T[]> RaceAsync<T>(IEnumerable<Func<Task<T>>> attempts)
     {
@@ -103,7 +108,7 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
     {
         await using var setup = await PrepareAsync(Clients, beforeRace);
         var statuses = await RaceAsync(setup.Tokens.Select(token =>
-            (Func<Task<HttpStatusCode>>)(() => BookAsync(setup.Client, setup.Scenario, token, Guid.NewGuid().ToString()))));
+            (Func<Task<HttpStatusCode>>)(() => BookAsync(setup.Client, setup.Scenario, token))));
         return (statuses, await RowsAsync(setup.ConnectionString));
     }
 
@@ -136,16 +141,8 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
         var token = setup.Tokens[0];
         var key = Guid.NewGuid().ToString();
 
-        var responses = await RaceAsync(Enumerable.Range(0, 20).Select(_ => (Func<Task<(HttpStatusCode Status, Guid Id)>>)(async () =>
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, CreateBookingEndpointTests.Url(setup.Scenario.Business));
-            request.Headers.Add("Idempotency-Key", key);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Content = JsonContent.Create(CreateBookingEndpointTests.Body(setup.Scenario));
-            using var response = await setup.Client.SendAsync(request);
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-            return (response.StatusCode, body.TryGetProperty("id", out var id) ? id.GetGuid() : Guid.Empty);
-        })));
+        var responses = await RaceAsync(Enumerable.Range(0, 20).Select(_ =>
+            (Func<Task<(HttpStatusCode Status, Guid Id)>>)(() => BookWithIdAsync(setup.Client, setup.Scenario, token, key))));
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.Status));
         Assert.Single(responses.Select(response => response.Id).Distinct());

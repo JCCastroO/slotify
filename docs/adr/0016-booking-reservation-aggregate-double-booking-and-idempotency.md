@@ -37,7 +37,7 @@ All rows are proposals until the approval line above is filled.
 | Q10 | Idempotency key format **[confirmed]** | `Idempotency-Key`: visible ASCII only (0x21 to 0x7E), 1 to 100 characters, case-sensitive, no trimming. Anything else, a missing header, or more than one header value is 400 `booking.validation.idempotency_key_required` |
 | Q11 | Response storage | The JSON of the original 201 body, in `response_body jsonb`, written in the same transaction. A replay returns equivalent JSON (same values; `jsonb` may reorder keys and drop whitespace) with 201 and a `Location` rebuilt from the stored id, whatever happened to the booking since (section 7) |
 | Q12 | Key retention | Keys older than 24 h are deleted by a small hosted service every 15 minutes, `created_at` via `TimeProvider` (section 7). **[choice]** the 15 minutes |
-| Q13 | Lock target and mode | Cancel and reschedule lock the **booking row** with `SELECT ... FOR NO KEY UPDATE`, the mode of ADR 0014 Q3. No advisory lock. Create takes no row lock; it is serialized by the idempotency key row and by the exclusion constraint (section 8) |
+| Q13 | Lock target and mode | Cancel and reschedule lock the **booking row** with `SELECT ... FOR NO KEY UPDATE`, the mode of ADR 0014 Q3. No advisory lock for cancel and reschedule. Create takes a transaction advisory lock on the professional after the fast-path check and before the insert (amended 2026-12-25, task #166, see the amendment at the end) and is also guarded by the idempotency key row and the exclusion constraint (section 8) |
 | Q14 | Lock order | Only one explicit lock exists in any flow (the booking row), so there is no lock order to violate. The ownership read and the Catalog read happen before the transaction, never inside it (section 8) |
 | Q15 | Commit-unknown strategy | Create, cancel and reschedule all use `verifySucceeded: null`, each for a stated reason (section 9). No handler needs a verification query |
 | Q16 | Check-then-act gap **[choice]** | Accepted: the Catalog read runs **outside** the transaction delegate (once, before the first attempt). The owner can change the schedule between that read and the commit; the booking then exists for a time that is no longer offered. The spec already says schedule changes never cancel bookings (section 10) |
@@ -258,9 +258,8 @@ the spec itself says "keep yours" where it disagrees with the ADRs. Resolution *
 - Deadlocks: two inserts or two reschedules that wait on each other's uncommitted tuple can end in `40P01`.
   It is transient: the strategy rolls back and runs the delegate again (budget of section 6). The spec's
   "retry the whole transaction up to 3 times" is exactly that. The first attempt that finds the other
-  transaction committed then returns `slot_taken` (a value, not retried). If the load test of step 12 still
-  shows many deadlocks, a transaction advisory lock on the professional (`pg_advisory_xact_lock`) taken
-  before the insert is the next step; it is **not** added now (spec).
+  transaction committed then returns `slot_taken` (a value, not retried). Amended 2026-12-25 (task #166):
+  the advisory lock this paragraph deferred is now taken by create (see the amendment at the end).
 - The race test is written **before** the guard exists (spec step 6, step 7). #160 adds the constraint and
   must show the same test going from red to green, and from green back to red when the constraint is dropped.
 
@@ -574,7 +573,8 @@ closed sets, never ids, keys or names.
   `xmin` is a transaction id, not a counter, and changes on any rewrite of the row, including an update that changes nothing.
 - **`FOR UPDATE` on the booking row.** Works, but is stronger than needed (section 8).
 - **A transaction advisory lock on the professional before every insert.** It serializes all bookings of a
-  professional and hides the constraint. Spec: add it only if the load test shows too many deadlocks.
+  professional and can hide the constraint. Originally rejected until a load test showed deadlocks; adopted
+  by the amendment of 2026-12-25 (task #166), placed after the fast-path check so the constraint stays the guard.
 - **Serializable isolation.** It would move conflict detection from the constraint into retries on `40001`
   for every write. The constraint is simpler and stronger. Rejected (as in ADR 0011).
 - **Hash of the raw request body.** Rejected: whitespace and property order would turn a retry into
@@ -640,3 +640,18 @@ closed sets, never ids, keys or names.
     `booking.business.unknown_time_zone`). Confirm, and say whether ADR 0015's text should be edited in this PR
     or when #151 lands. Until answered, #151, #152 and the other dependent tasks follow ADR 0016's codes.
 11. **Numbering.** 0016 is provisional and is assigned at merge time.
+
+## Amendment 2026-12-25 (task #166): advisory lock on create
+
+- Create now takes `pg_advisory_xact_lock(hashtextextended(professional_id, 0))` inside the same
+  transaction and execution strategy as the rest of the handler. It is released at commit or rollback.
+- The lock sits after the fast-path overlap check and before the insert. It only removes the `40P01`
+  deadlocks; the exclusion constraint is still the guard. A loser that waits on the lock then fails the insert
+  with `23P01`, which becomes 409 `slot_taken` from the constraint, not from the fast path.
+- Create bookings for one professional are now serialized. Cancel and reschedule are unchanged (booking row
+  lock only).
+- Trigger: the race test with 20 clients on overlapping start times hit `40P01` deadlocks. 19 of the 20
+  clients got 500, because 3 retries were not enough.
+- The mutation test (race with the constraint dropped) depends on this placement. A lock taken before the fast
+  path check would make the check alone sufficient and the test could no longer show the constraint at work.
+- This replaces the text of Q13, section 5 (deadlocks) and the alternatives entry on the advisory lock.
