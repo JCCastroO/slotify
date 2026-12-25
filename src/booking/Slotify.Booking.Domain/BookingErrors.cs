@@ -25,6 +25,9 @@ public static class BookingErrors
     public static BookingException BusinessNotFound { get; } =
         new("booking.not_found.business", "The business was not found.");
 
+    public static BookingException BookingNotFound { get; } =
+        new("booking.not_found.booking", "The booking was not found.");
+
     public static BookingException InvalidRequest { get; } = new(
         "booking.validation.invalid_request",
         "The request is not valid.",
