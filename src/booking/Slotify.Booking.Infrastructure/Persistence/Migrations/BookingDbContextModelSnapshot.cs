@@ -108,6 +108,47 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_bookings_status", "status IN ('pending', 'confirmed', 'cancelled', 'expired')");
                         });
                 });
+
+            modelBuilder.Entity("Slotify.Booking.Infrastructure.Persistence.IdempotencyKeyRecord", b =>
+                {
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("response_body");
+
+                    b.HasKey("ClientId", "Key")
+                        .HasName("pk_idempotency_keys");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_idempotency_keys_created_at");
+
+                    b.ToTable("idempotency_keys", "booking", t =>
+                        {
+                            t.HasCheckConstraint("ck_idempotency_keys_key_charset", "key ~ '^[!-~]+$'");
+
+                            t.HasCheckConstraint("ck_idempotency_keys_key_length", "char_length(key) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_idempotency_keys_request_hash_length", "octet_length(request_hash) = 32");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

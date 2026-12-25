@@ -23,6 +23,7 @@ public static class BookingModule
         builder.EnrichNpgsqlDbContext<BookingDbContext>(settings => settings.DisableRetry = true);
 
         builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
+        builder.Services.AddScoped<IIdempotencyKeys, IdempotencyKeys>();
         builder.Services.AddScoped<IBookingUnitOfWork>(services => services.GetRequiredService<BookingDbContext>());
         builder.Services.AddScoped<IBookingTransactions>(services => services.GetRequiredService<BookingDbContext>());
 
