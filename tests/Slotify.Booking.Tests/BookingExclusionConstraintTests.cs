@@ -60,10 +60,10 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
             """
             INSERT INTO booking.bookings
               (id, business_id, professional_id, service_id, client_id, starts_at, ends_at,
-               service_name, duration_minutes, price_in_cents, currency, status, version, created_at, cancelled_at, cancelled_by)
+               service_name, duration_minutes, price_in_cents, currency, status, version, created_at, cancelled_at, cancelled_by, expires_at)
             VALUES
               (@id, @business, @professional, @service, @client, @start, @end,
-               'Cut', 60, 5000, 'BRL', @status, 1, @created, @cancelledAt, @cancelledBy)
+               'Cut', 60, 5000, 'BRL', @status, 1, @created, @cancelledAt, @cancelledBy, @expiresAt)
             """,
             connection);
         command.Parameters.AddWithValue("id", Guid.NewGuid());
@@ -78,6 +78,7 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
         var cancelled = status == "cancelled";
         command.Parameters.AddWithValue("cancelledAt", cancelled ? CreatedAt : (object)DBNull.Value);
         command.Parameters.AddWithValue("cancelledBy", cancelled ? Guid.NewGuid() : (object)DBNull.Value);
+        command.Parameters.AddWithValue("expiresAt", status == "pending" ? CreatedAt.AddMinutes(15) : (object)DBNull.Value);
         await command.ExecuteNonQueryAsync();
     }
 

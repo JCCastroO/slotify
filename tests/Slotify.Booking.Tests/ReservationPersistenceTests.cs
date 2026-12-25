@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Slotify.Booking.Domain;
 using Slotify.Booking.Infrastructure.Persistence;
@@ -43,7 +45,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await context.SaveChangesAsync();
         if (status is not null)
         {
-            await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status.ToString()!.ToLowerInvariant()}'{CancellationColumns(status)} WHERE id = '{reservation.Id}'");
+            await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status.ToString()!.ToLowerInvariant()}'{StatusColumns(status)} WHERE id = '{reservation.Id}'");
         }
 
         return reservation;
@@ -60,7 +62,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
 
         Assert.Equal(
             ["id", "business_id", "professional_id", "service_id", "client_id", "starts_at", "ends_at", "service_name",
-             "duration_minutes", "price_in_cents", "currency", "status", "version", "created_at", "cancelled_at", "cancelled_by"],
+             "duration_minutes", "price_in_cents", "currency", "status", "version", "created_at", "cancelled_at", "cancelled_by", "expires_at"],
             columns);
     }
 
@@ -72,7 +74,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         var indexes = await Strings(connectionString, "SELECT indexname FROM pg_indexes WHERE schemaname = 'booking' AND tablename = 'bookings' ORDER BY indexname");
 
         Assert.Equal(
-            ["ex_bookings_no_overlap", "ix_bookings_business_id_starts_at", "ix_bookings_client_id_starts_at", "ix_bookings_professional_id_starts_at", "pk_bookings"],
+            ["ex_bookings_no_overlap", "ix_bookings_business_id_starts_at", "ix_bookings_client_id_starts_at", "ix_bookings_pending_expires_at", "ix_bookings_professional_id_starts_at", "pk_bookings"],
             indexes);
         Assert.Equal(0L, await Scalar<long>(connectionString, "SELECT count(*) FROM pg_constraint WHERE conrelid = 'booking.bookings'::regclass AND contype = 'f'"));
     }
@@ -197,9 +199,131 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         Assert.Equal("ck_bookings_cancellation", exception.ConstraintName);
     }
 
-    private static string CancellationColumns(ReservationStatus? status) =>
-        status == ReservationStatus.Cancelled ? $", cancelled_at = now(), cancelled_by = '{Guid.NewGuid()}'" : string.Empty;
+    private static string StatusColumns(ReservationStatus? status) => status switch
+    {
+        ReservationStatus.Cancelled => $", cancelled_at = now(), cancelled_by = '{Guid.NewGuid()}'",
+        ReservationStatus.Pending => ", expires_at = now() + interval '15 minutes'",
+        _ => string.Empty,
+    };
 
+
+    private static Reservation WithExpiry(Reservation reservation, ReservationStatus status, DateTimeOffset? expiresAt)
+    {
+        typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetValue(reservation, status);
+        typeof(Reservation).GetProperty(nameof(Reservation.ExpiresAt))!.SetValue(reservation, expiresAt);
+        return reservation;
+    }
+
+    [Fact]
+    public async Task Pending_booking_round_trips_expires_at_as_utc_and_confirm_keeps_it_with_the_version_incremented()
+    {
+        var connectionString = await MigratedAsync();
+        var expiresAt = CreatedAt.AddMinutes(15).ToUniversalTime();
+        var pending = WithExpiry(NewReservation(), ReservationStatus.Pending, expiresAt);
+        await using (var context = NewContext(connectionString))
+        {
+            new ReservationRepository(context).Add(pending);
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = NewContext(connectionString))
+        {
+            var tracked = await new ReservationRepository(context).GetForUpdateAsync(pending.Id, default);
+            Assert.Equal(expiresAt.UtcDateTime, tracked!.ExpiresAt!.Value.UtcDateTime);
+            Assert.Equal(TimeSpan.Zero, tracked.ExpiresAt.Value.Offset);
+            Assert.True(tracked.Confirm(expiresAt).IsSuccess);
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal("confirmed", await Scalar<string>(connectionString, $"SELECT status FROM booking.bookings WHERE id = '{pending.Id}'"));
+        Assert.Equal(2, await Scalar<int>(connectionString, $"SELECT version FROM booking.bookings WHERE id = '{pending.Id}'"));
+        Assert.Equal(1L, await Scalar<long>(connectionString, $"SELECT count(*) FROM booking.bookings WHERE id = '{pending.Id}' AND expires_at IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task Expiring_a_pending_booking_is_persisted_with_the_version_incremented()
+    {
+        var connectionString = await MigratedAsync();
+        var expiresAt = CreatedAt.AddMinutes(15).ToUniversalTime();
+        var pending = WithExpiry(NewReservation(), ReservationStatus.Pending, expiresAt);
+        await using (var context = NewContext(connectionString))
+        {
+            new ReservationRepository(context).Add(pending);
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = NewContext(connectionString))
+        {
+            var tracked = await new ReservationRepository(context).GetForUpdateAsync(pending.Id, default);
+            Assert.True(tracked!.Expire(expiresAt).IsSuccess);
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal("expired", await Scalar<string>(connectionString, $"SELECT status FROM booking.bookings WHERE id = '{pending.Id}'"));
+        Assert.Equal(2, await Scalar<int>(connectionString, $"SELECT version FROM booking.bookings WHERE id = '{pending.Id}'"));
+    }
+
+    [Fact]
+    public async Task Check_rejects_a_pending_booking_without_expires_at_and_allows_a_confirmed_one_with_it()
+    {
+        var connectionString = await MigratedAsync();
+        var saved = await SaveAsync(connectionString, NewReservation());
+
+        await Execute(connectionString, $"UPDATE booking.bookings SET expires_at = now() WHERE id = '{saved.Id}'");
+        var exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            Execute(connectionString, $"UPDATE booking.bookings SET status = 'pending', expires_at = NULL WHERE id = '{saved.Id}'"));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, exception.SqlState);
+        Assert.Equal("ck_bookings_expires_at", exception.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Pending_expires_at_index_is_partial_on_pending_rows()
+    {
+        var connectionString = await MigratedAsync();
+
+        var definition = await Scalar<string>(connectionString, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'booking' AND indexname = 'ix_bookings_pending_expires_at'");
+
+        Assert.Contains("(expires_at)", definition);
+        Assert.Contains("WHERE (status = 'pending'::text)", definition);
+    }
+
+    [Fact]
+    public async Task Rows_that_exist_before_the_expires_at_migration_remain_valid_and_confirmed_or_cancelled()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        const string before = "20261225182107_AddBookingCancellation";
+        await using (var context = NewContext(connectionString))
+        {
+            await context.GetService<IMigrator>().MigrateAsync(before);
+        }
+
+        var professional = Guid.NewGuid();
+        await Execute(connectionString, InsertBefore(professional, Start, "confirmed", cancelled: false));
+        await Execute(connectionString, InsertBefore(professional, Start.AddHours(2), "cancelled", cancelled: true));
+
+        await using (var context = NewContext(connectionString))
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        Assert.Equal(2L, await Scalar<long>(connectionString, "SELECT count(*) FROM booking.bookings WHERE expires_at IS NULL AND status IN ('confirmed', 'cancelled')"));
+        await using var reading = NewContext(connectionString);
+        var all = await reading.Set<Reservation>().ToListAsync();
+        Assert.All(all, reservation => Assert.Null(reservation.ExpiresAt));
+        Assert.Equal(2, all.Count);
+    }
+
+    private static string InsertBefore(Guid professional, DateTimeOffset start, string status, bool cancelled) =>
+        $"""
+        INSERT INTO booking.bookings
+          (id, business_id, professional_id, service_id, client_id, starts_at, ends_at, service_name, duration_minutes,
+           price_in_cents, currency, status, version, created_at, cancelled_at, cancelled_by)
+        VALUES
+          ('{Guid.NewGuid()}', '{Guid.NewGuid()}', '{professional}', '{Guid.NewGuid()}', '{Guid.NewGuid()}',
+           '{start.UtcDateTime:O}', '{start.AddMinutes(45).UtcDateTime:O}', 'Cut', 45, 5000, 'BRL', '{status}', 1, now(),
+           {(cancelled ? "now()" : "NULL")}, {(cancelled ? $"'{Guid.NewGuid()}'" : "NULL")})
+        """;
 
     [Theory]
     [InlineData("ends_at = starts_at", "ck_bookings_period")]
@@ -228,7 +352,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         var connectionString = await MigratedAsync();
         var saved = await SaveAsync(connectionString, NewReservation());
 
-        await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status}'{CancellationColumns(status == "cancelled" ? ReservationStatus.Cancelled : null)} WHERE id = '{saved.Id}'");
+        await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status}'{StatusColumns(Enum.Parse<ReservationStatus>(status, true))} WHERE id = '{saved.Id}'");
 
         await using var context = NewContext(connectionString);
         var loaded = await new ReservationRepository(context).GetByIdAsync(saved.Id, default);

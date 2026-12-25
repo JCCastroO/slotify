@@ -63,6 +63,10 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("ends_at");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
                     b.Property<int>("PriceInCents")
                         .HasColumnType("integer")
                         .HasColumnName("price_in_cents");
@@ -98,6 +102,10 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_bookings");
 
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_bookings_pending_expires_at")
+                        .HasFilter("status = 'pending'");
+
                     b.HasIndex("BusinessId", "StartsAt")
                         .HasDatabaseName("ix_bookings_business_id_starts_at");
 
@@ -112,6 +120,8 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_bookings_cancellation", "(status = 'cancelled') = (cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL))");
 
                             t.HasCheckConstraint("ck_bookings_currency", "currency = 'BRL'");
+
+                            t.HasCheckConstraint("ck_bookings_expires_at", "status <> 'pending' OR expires_at IS NOT NULL");
 
                             t.HasCheckConstraint("ck_bookings_period", "ends_at > starts_at");
 

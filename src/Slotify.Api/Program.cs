@@ -33,6 +33,7 @@ builder.Services.AddSwaggerGen(options =>
     options.AddWorkingHoursExamples();
     options.AddSlotsExamples();
     options.AddIdempotencyKeyHeader();
+    options.AddBookingStatusEnum();
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();

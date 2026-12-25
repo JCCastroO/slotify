@@ -63,6 +63,20 @@ public class SwaggerTests(PostgresFixture postgres)
         Assert.True(responses.GetProperty("404").GetProperty("content").TryGetProperty("application/problem+json", out _));
     }
 
+    [Theory]
+    [InlineData("BookingResponse")]
+    [InlineData("CreateBookingResponse")]
+    public async Task Booking_responses_list_the_four_statuses_as_an_enum(string schema)
+    {
+        var document = await GetDocumentAsync();
+
+        var status = document.GetProperty("components").GetProperty("schemas").GetProperty(schema).GetProperty("properties").GetProperty("status");
+
+        Assert.Equal(
+            ["pending", "confirmed", "cancelled", "expired"],
+            status.GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+    }
+
     private async Task<JsonElement> GetDocumentAsync()
     {
         var response = await GetAsync(Environments.Development, DocumentPath);

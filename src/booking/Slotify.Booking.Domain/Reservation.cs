@@ -70,6 +70,8 @@ public sealed class Reservation
 
     public Guid? CancelledBy { get; private set; }
 
+    public DateTimeOffset? ExpiresAt { get; private set; }
+
     public static Reservation Create(
         Guid businessId,
         Guid professionalId,
@@ -94,6 +96,40 @@ public sealed class Reservation
             startsAt.ToUniversalTime(),
             service,
             createdAt.ToUniversalTime());
+    }
+
+    public Result Confirm(DateTimeOffset paidAt)
+    {
+        if (Status != ReservationStatus.Pending)
+        {
+            return Result.Error(BookingErrors.BookingNotActive);
+        }
+
+        if (paidAt > ExpiresAt)
+        {
+            return Result.Error(BookingErrors.PaymentTooLate);
+        }
+
+        Status = ReservationStatus.Confirmed;
+        Version++;
+        return Result.Success();
+    }
+
+    public Result Expire(DateTimeOffset now)
+    {
+        if (Status != ReservationStatus.Pending)
+        {
+            return Result.Error(BookingErrors.BookingNotActive);
+        }
+
+        if (now < ExpiresAt)
+        {
+            return Result.Error(BookingErrors.BookingNotExpired);
+        }
+
+        Status = ReservationStatus.Expired;
+        Version++;
+        return Result.Success();
     }
 
     public Result Cancel(Guid cancelledBy, BookingActor actor, DateTimeOffset now)
