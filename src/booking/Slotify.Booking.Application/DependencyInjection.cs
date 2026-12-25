@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Slotify.Booking.Contracts;
 
 namespace Slotify.Booking.Application;
 
@@ -10,6 +11,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new IdempotencyKeyCleanupOptions());
         services.AddSingleton<BookingMetrics>();
+        services.AddScoped<IBookingDepositContract, BookingDepositContract>();
         services.AddScoped<IIdempotencyKeyCleanup, IdempotencyKeyCleanup>();
         services.AddSingleton<IBookingDeadlockRetryRecorder>(provider => provider.GetRequiredService<BookingMetrics>());
         return services.AddMediatR(configuration =>
