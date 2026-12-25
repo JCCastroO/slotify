@@ -46,17 +46,16 @@ public class IdempotencyKeyCleanupTests(PostgresFixture postgres)
         return [.. (await context.Database.SqlQuery<string>($"SELECT key AS \"Value\" FROM booking.idempotency_keys").ToListAsync()).Order()];
     }
 
-    private static (IdempotencyKeyCleanup Cleanup, MetricCollector<long> Deleted, BookingDbContext Context, ServiceProvider Provider) Create(
+    private static (IdempotencyKeyCleanup Cleanup, MetricCollector<long> Deleted, BookingDbContext Context) Create(
         string connectionString, int batchSize = 1000)
     {
         var meterFactory = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
-        var provider = new ServiceCollection().BuildServiceProvider();
         var context = NewContext(connectionString);
         var metrics = new BookingMetrics(meterFactory);
         var deleted = new MetricCollector<long>(meterFactory, BookingMetrics.MeterName, BookingMetrics.IdempotencyKeysDeletedName);
         var cleanup = new IdempotencyKeyCleanup(
             new IdempotencyKeys(context), new IdempotencyKeyCleanupOptions { BatchSize = batchSize }, metrics);
-        return (cleanup, deleted, context, provider);
+        return (cleanup, deleted, context);
     }
 
     [Fact]
@@ -66,9 +65,8 @@ public class IdempotencyKeyCleanupTests(PostgresFixture postgres)
         var clock = new FakeTimeProvider(Start);
         await InsertAsync(connectionString, "young", clock.GetUtcNow() - TimeSpan.FromHours(23) - TimeSpan.FromMinutes(59));
         await InsertAsync(connectionString, "old", clock.GetUtcNow() - TimeSpan.FromHours(24) - TimeSpan.FromMinutes(1));
-        var (cleanup, _, context, provider) = Create(connectionString);
+        var (cleanup, _, context) = Create(connectionString);
         await using var _ctx = context;
-        await using var _prov = provider;
 
         var deleted = await cleanup.RunAsync(clock.GetUtcNow(), default);
 
@@ -87,9 +85,8 @@ public class IdempotencyKeyCleanupTests(PostgresFixture postgres)
         }
 
         await InsertAsync(connectionString, "young", now - TimeSpan.FromHours(1));
-        var (cleanup, deleted, context, provider) = Create(connectionString, batchSize: 3);
+        var (cleanup, deleted, context) = Create(connectionString, batchSize: 3);
         await using var _ctx = context;
-        await using var _prov = provider;
 
         var total = await cleanup.RunAsync(now, default);
 

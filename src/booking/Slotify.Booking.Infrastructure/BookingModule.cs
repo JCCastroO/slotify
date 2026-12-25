@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Slotify.Booking.Application;
 using Slotify.Booking.Domain;
 using Slotify.Booking.Infrastructure.Persistence;
@@ -15,9 +16,11 @@ public static class BookingModule
 
     public static IHostApplicationBuilder AddBookingModule(this IHostApplicationBuilder builder)
     {
-        builder.Services.AddSingleton(
-            builder.Configuration.GetSection(IdempotencyKeyCleanupOptions.SectionName).Get<IdempotencyKeyCleanupOptions>()
-            ?? new IdempotencyKeyCleanupOptions());
+        builder.Services.AddOptions<IdempotencyKeyCleanupOptions>()
+            .BindConfiguration(IdempotencyKeyCleanupOptions.SectionName)
+            .Validate(options => options.IsValid, "Booking idempotency key cleanup needs a positive Retention and BatchSize.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<IdempotencyKeyCleanupOptions>>().Value);
         builder.Services.AddBookingApplication();
         builder.Services.AddCleanupTask<IdempotencyKeyCleanupTask>();
 

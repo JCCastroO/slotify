@@ -7,6 +7,8 @@ public sealed class IdempotencyKeyCleanupOptions
     public TimeSpan Retention { get; set; } = TimeSpan.FromHours(24);
 
     public int BatchSize { get; set; } = 1000;
+
+    public bool IsValid => Retention > TimeSpan.Zero && BatchSize > 0;
 }
 
 public interface IIdempotencyKeyCleanup
@@ -30,7 +32,7 @@ internal sealed class IdempotencyKeyCleanup(
             total += deleted;
             metrics.IdempotencyKeysRemoved(deleted);
         }
-        while (deleted >= options.BatchSize);
+        while (deleted > 0 && deleted >= options.BatchSize);
 
         return total;
     }
