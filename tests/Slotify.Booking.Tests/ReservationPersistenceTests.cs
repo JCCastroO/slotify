@@ -43,7 +43,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await context.SaveChangesAsync();
         if (status is not null)
         {
-            await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status.ToString()!.ToLowerInvariant()}' WHERE id = '{reservation.Id}'");
+            await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status.ToString()!.ToLowerInvariant()}'{CancellationColumns(status)} WHERE id = '{reservation.Id}'");
         }
 
         return reservation;
@@ -60,7 +60,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
 
         Assert.Equal(
             ["id", "business_id", "professional_id", "service_id", "client_id", "starts_at", "ends_at", "service_name",
-             "duration_minutes", "price_in_cents", "currency", "status", "version", "created_at"],
+             "duration_minutes", "price_in_cents", "currency", "status", "version", "created_at", "cancelled_at", "cancelled_by"],
             columns);
     }
 
@@ -123,18 +123,83 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Cancelled_timestamps_are_not_mapped_yet()
+    public async Task Cancelled_at_and_cancelled_by_round_trip_and_the_version_is_incremented()
     {
         var connectionString = await MigratedAsync();
         var saved = await SaveAsync(connectionString, NewReservation());
-        await using var context = NewContext(connectionString);
-        var loaded = await new ReservationRepository(context).GetForUpdateAsync(saved.Id, default);
+        var cancelledBy = Guid.NewGuid();
+        var now = CreatedAt.AddHours(1);
+        await using (var context = NewContext(connectionString))
+        {
+            var tracked = await new ReservationRepository(context).GetForUpdateAsync(saved.Id, default);
+            Assert.True(tracked!.Cancel(cancelledBy, BookingActor.Owner, now).IsSuccess);
+            await context.SaveChangesAsync();
+        }
 
-        Assert.True(loaded!.Cancel(Guid.NewGuid(), BookingActor.Owner, CreatedAt).IsSuccess);
-        await context.SaveChangesAsync();
+        await using var reading = NewContext(connectionString);
+        var loaded = await new ReservationRepository(reading).GetByIdAsync(saved.Id, default);
 
-        Assert.Null(context.Model.FindEntityType(typeof(Reservation))!.FindProperty(nameof(Reservation.CancelledAt)));
+        Assert.Equal(ReservationStatus.Cancelled, loaded!.Status);
+        Assert.Equal(2, loaded.Version);
+        Assert.Equal(cancelledBy, loaded.CancelledBy);
+        Assert.Equal(now.UtcDateTime, loaded.CancelledAt!.Value.UtcDateTime);
+        Assert.Equal(TimeSpan.Zero, loaded.CancelledAt.Value.Offset);
+        Assert.Equal(
+            "uuid",
+            await Scalar<string>(connectionString, "SELECT data_type FROM information_schema.columns WHERE table_schema = 'booking' AND table_name = 'bookings' AND column_name = 'cancelled_by'"));
+        Assert.Equal(
+            "timestamp with time zone",
+            await Scalar<string>(connectionString, "SELECT data_type FROM information_schema.columns WHERE table_schema = 'booking' AND table_name = 'bookings' AND column_name = 'cancelled_at'"));
     }
+
+    [Fact]
+    public async Task A_confirmed_booking_loads_with_null_cancellation_columns()
+    {
+        var connectionString = await MigratedAsync();
+        var saved = await SaveAsync(connectionString, NewReservation());
+
+        await using var context = NewContext(connectionString);
+        var loaded = await new ReservationRepository(context).GetByIdAsync(saved.Id, default);
+
+        Assert.Null(loaded!.CancelledAt);
+        Assert.Null(loaded.CancelledBy);
+    }
+
+    [Theory]
+    [InlineData("status = 'cancelled'")]
+    [InlineData("cancelled_at = now()")]
+    [InlineData("cancelled_by = gen_random_uuid()")]
+    [InlineData("cancelled_at = now(), cancelled_by = gen_random_uuid()")]
+    public async Task Cancellation_check_rejects_a_status_and_columns_that_disagree(string assignment)
+    {
+        var connectionString = await MigratedAsync();
+        var saved = await SaveAsync(connectionString, NewReservation());
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            Execute(connectionString, $"UPDATE booking.bookings SET {assignment} WHERE id = '{saved.Id}'"));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, exception.SqlState);
+        Assert.Equal("ck_bookings_cancellation", exception.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData("cancelled_at = NULL")]
+    [InlineData("cancelled_by = NULL")]
+    public async Task Cancellation_check_rejects_a_cancelled_row_that_loses_its_columns(string assignment)
+    {
+        var connectionString = await MigratedAsync();
+        var saved = await SaveAsync(connectionString, NewReservation(), ReservationStatus.Cancelled);
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            Execute(connectionString, $"UPDATE booking.bookings SET {assignment} WHERE id = '{saved.Id}'"));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, exception.SqlState);
+        Assert.Equal("ck_bookings_cancellation", exception.ConstraintName);
+    }
+
+    private static string CancellationColumns(ReservationStatus? status) =>
+        status == ReservationStatus.Cancelled ? $", cancelled_at = now(), cancelled_by = '{Guid.NewGuid()}'" : string.Empty;
+
 
     [Theory]
     [InlineData("ends_at = starts_at", "ck_bookings_period")]
@@ -163,7 +228,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         var connectionString = await MigratedAsync();
         var saved = await SaveAsync(connectionString, NewReservation());
 
-        await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status}' WHERE id = '{saved.Id}'");
+        await Execute(connectionString, $"UPDATE booking.bookings SET status = '{status}'{CancellationColumns(status == "cancelled" ? ReservationStatus.Cancelled : null)} WHERE id = '{saved.Id}'");
 
         await using var context = NewContext(connectionString);
         var loaded = await new ReservationRepository(context).GetByIdAsync(saved.Id, default);

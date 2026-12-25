@@ -34,6 +34,14 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("business_id");
 
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_id");
@@ -101,6 +109,8 @@ namespace Slotify.Booking.Infrastructure.Persistence.Migrations
 
                     b.ToTable("bookings", "booking", t =>
                         {
+                            t.HasCheckConstraint("ck_bookings_cancellation", "(status = 'cancelled') = (cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL))");
+
                             t.HasCheckConstraint("ck_bookings_currency", "currency = 'BRL'");
 
                             t.HasCheckConstraint("ck_bookings_period", "ends_at > starts_at");
