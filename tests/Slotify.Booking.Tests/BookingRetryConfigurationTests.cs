@@ -16,7 +16,7 @@ public class BookingRetryConfigurationTests
 
     private static void AssertRetryBudget(IExecutionStrategy strategy)
     {
-        Assert.IsType<NpgsqlRetryingExecutionStrategy>(strategy);
+        Assert.IsAssignableFrom<NpgsqlRetryingExecutionStrategy>(strategy);
         Assert.True(strategy.RetriesOnFailure);
         Assert.Equal(3, ReadMember<int>(strategy, "MaxRetryCount"));
         Assert.Equal(TimeSpan.FromSeconds(1), ReadMember<TimeSpan>(strategy, "MaxRetryDelay"));

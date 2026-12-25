@@ -17,7 +17,9 @@ public static class BookingModule
         builder.Services.AddBookingApplication();
 
         builder.Services.AddDbContext<BookingDbContext>((services, options) =>
-            options.UseBookingNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
+            options.UseBookingNpgsql(
+                services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName),
+                services.GetRequiredService<IBookingDeadlockRetryRecorder>()));
         builder.EnrichNpgsqlDbContext<BookingDbContext>(settings => settings.DisableRetry = true);
 
         builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
