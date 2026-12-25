@@ -113,9 +113,9 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         var a = await new ReservationRepository(first).GetForUpdateAsync(saved.Id, default);
         var b = await new ReservationRepository(second).GetForUpdateAsync(saved.Id, default);
 
-        Assert.True(a!.Cancel(Guid.NewGuid(), CreatedAt).IsSuccess);
+        Assert.True(a!.Cancel(Guid.NewGuid(), BookingActor.Owner, CreatedAt).IsSuccess);
         await first.SaveChangesAsync();
-        Assert.True(b!.Cancel(Guid.NewGuid(), CreatedAt).IsSuccess);
+        Assert.True(b!.Cancel(Guid.NewGuid(), BookingActor.Owner, CreatedAt).IsSuccess);
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
         Assert.Equal(2, await Scalar<int>(connectionString, $"SELECT version FROM booking.bookings WHERE id = '{saved.Id}'"));
@@ -130,7 +130,7 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         await using var context = NewContext(connectionString);
         var loaded = await new ReservationRepository(context).GetForUpdateAsync(saved.Id, default);
 
-        Assert.True(loaded!.Cancel(Guid.NewGuid(), CreatedAt).IsSuccess);
+        Assert.True(loaded!.Cancel(Guid.NewGuid(), BookingActor.Owner, CreatedAt).IsSuccess);
         await context.SaveChangesAsync();
 
         Assert.Null(context.Model.FindEntityType(typeof(Reservation))!.FindProperty(nameof(Reservation.CancelledAt)));

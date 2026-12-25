@@ -76,7 +76,7 @@ public class ReservationTests
 
         Assert.Throws<ArgumentException>(() =>
         {
-            reservation.Cancel(Guid.Empty, Now);
+            reservation.Cancel(Guid.Empty, BookingActor.Client, Now);
         });
     }
 
@@ -89,7 +89,7 @@ public class ReservationTests
     {
         var reservation = WithStatus(from);
 
-        var result = reservation.Cancel(Actor, Now);
+        var result = reservation.Cancel(Actor, BookingActor.Client, Now);
 
         Assert.Equal(succeeds, result.IsSuccess);
         Assert.Equal(to, reservation.Status);
@@ -101,7 +101,7 @@ public class ReservationTests
     {
         var reservation = NewReservation();
 
-        reservation.Cancel(Actor, Now);
+        reservation.Cancel(Actor, BookingActor.Client, Now);
 
         Assert.Equal(Actor, reservation.CancelledBy);
         Assert.Equal(Now, reservation.CancelledAt);
@@ -112,9 +112,9 @@ public class ReservationTests
     public void Cancel_of_a_cancelled_reservation_keeps_the_original_actor_and_version()
     {
         var reservation = NewReservation();
-        reservation.Cancel(Actor, Now);
+        reservation.Cancel(Actor, BookingActor.Client, Now);
 
-        var result = reservation.Cancel(Guid.NewGuid(), Now.AddHours(1));
+        var result = reservation.Cancel(Guid.NewGuid(), BookingActor.Client, Now.AddHours(1));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(Actor, reservation.CancelledBy);
@@ -127,7 +127,7 @@ public class ReservationTests
     {
         var reservation = WithStatus(ReservationStatus.Expired);
 
-        var result = reservation.Cancel(Actor, Now);
+        var result = reservation.Cancel(Actor, BookingActor.Client, Now);
 
         var error = Assert.IsType<BookingException>(result.Exception);
         Assert.Same(BookingErrors.BookingNotActive, error);
