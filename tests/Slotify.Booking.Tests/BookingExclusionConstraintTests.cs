@@ -226,7 +226,7 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
         public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
             inner.GetForUpdateAsync(id, cancellationToken);
 
-        public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, CancellationToken cancellationToken) =>
             Task.FromResult(false);
 
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>

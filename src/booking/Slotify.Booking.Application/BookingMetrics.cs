@@ -13,6 +13,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string BookingsCancelledName = "slotify.booking.bookings_cancelled";
 
+    public const string BookingsRescheduledName = "slotify.booking.bookings_rescheduled";
+
     public const string BookingsReadName = "slotify.booking.bookings_read";
 
     public const string BookingListsName = "slotify.booking.booking_lists";
@@ -30,6 +32,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     private readonly Counter<long> bookingsCreated;
 
     private readonly Counter<long> bookingsCancelled;
+
+    private readonly Counter<long> bookingsRescheduled;
 
     private readonly Counter<long> slotSearches;
 
@@ -62,6 +66,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             BookingsCancelledName,
             unit: "{booking}",
             description: "Booking cancellation attempts by outcome and actor");
+        bookingsRescheduled = meter.CreateCounter<long>(
+            BookingsRescheduledName,
+            unit: "{booking}",
+            description: "Booking reschedule attempts by outcome and actor");
         slotSearches = meter.CreateCounter<long>(
             SlotSearchesName,
             unit: "{search}",
@@ -105,6 +113,20 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
         }
 
         bookingsCancelled.Add(
+            1,
+            new KeyValuePair<string, object?>(OutcomeTag, outcome),
+            new KeyValuePair<string, object?>(ActorTag, ActorName(actor.Value)));
+    }
+
+    public void BookingRescheduled(string outcome, BookingActor? actor)
+    {
+        if (actor is null)
+        {
+            bookingsRescheduled.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+            return;
+        }
+
+        bookingsRescheduled.Add(
             1,
             new KeyValuePair<string, object?>(OutcomeTag, outcome),
             new KeyValuePair<string, object?>(ActorTag, ActorName(actor.Value)));
