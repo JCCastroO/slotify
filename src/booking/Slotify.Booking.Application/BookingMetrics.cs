@@ -39,6 +39,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string IdempotencyKeysDeletedName = "slotify.booking.idempotency_keys_deleted";
 
+    public const string ContractCallsName = "slotify.booking.contract_calls";
+
+    public const string OperationTag = "operation";
+
     public const string OutcomeTag = "outcome";
 
     public const string StatusTag = "status";
@@ -67,6 +71,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     private readonly Counter<long> idempotencyKeysDeleted;
 
+    private readonly Counter<long> contractCalls;
+
     public BookingMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(MeterName);
@@ -78,6 +84,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             IdempotencyKeysDeletedName,
             unit: "{key}",
             description: "Expired idempotency keys deleted by the cleanup job");
+        contractCalls = meter.CreateCounter<long>(
+            ContractCallsName,
+            unit: "{call}",
+            description: "Calls other modules make to the booking contracts, by operation and outcome");
         bookingsCreated = meter.CreateCounter<long>(
             BookingsCreatedName,
             unit: "{booking}",
@@ -119,6 +129,12 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     public void IdempotencyKeysRemoved(long count) => idempotencyKeysDeleted.Add(count);
 
     public void DeadlockRetried() => deadlockRetries.Add(1);
+
+    public void ContractCalled(string operation, string outcome) =>
+        contractCalls.Add(
+            1,
+            new KeyValuePair<string, object?>(OperationTag, operation),
+            new KeyValuePair<string, object?>(OutcomeTag, outcome));
 
     public void BookingsExpired(string source, long count)
     {
