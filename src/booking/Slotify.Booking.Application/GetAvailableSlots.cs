@@ -44,7 +44,7 @@ internal sealed class GetAvailableSlotsHandler(
             };
         }
 
-        var days = data.Professionals.Select(professional => ToDay(professional, date)).ToArray();
+        var days = data.Professionals.Select(professional => professional.ToDay(date)).ToArray();
         var busy = days.Length == 0
             ? []
             : await reservations.ListBusyPeriodsAsync(
@@ -77,15 +77,6 @@ internal sealed class GetAvailableSlotsHandler(
             date);
         return Result.Success(new AvailableSlots(date, data.TimeZoneId, slots));
     }
-
-    private static ProfessionalDay ToDay(ProfessionalSchedule professional, DateOnly date) =>
-        new(
-            professional.Id,
-            professional.WorkingIntervals
-                .Where(interval => interval.Day == date.DayOfWeek)
-                .Select(interval => new Domain.WorkingInterval(interval.Start, interval.End))
-                .ToArray(),
-            professional.DaysOff.Any(off => off.Start <= date && date <= off.End));
 
     private Result<AvailableSlots> Fail(SlotSearchOutcome outcome, BookingException error)
     {

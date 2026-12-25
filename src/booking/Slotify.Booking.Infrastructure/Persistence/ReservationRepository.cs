@@ -15,6 +15,25 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
             .FromSqlInterpolated($"SELECT * FROM booking.bookings WHERE id = {id} FOR NO KEY UPDATE")
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<bool> HasActiveOverlapAsync(
+        Guid professionalId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        CancellationToken cancellationToken)
+    {
+        var active = ReservationStatuses.Active.ToArray();
+        var startUtc = start.ToUniversalTime();
+        var endUtc = end.ToUniversalTime();
+        return context.Reservations
+            .AsNoTracking()
+            .AnyAsync(
+                reservation => reservation.ProfessionalId == professionalId
+                    && reservation.StartsAt < endUtc
+                    && reservation.EndsAt > startUtc
+                    && active.Contains(reservation.Status),
+                cancellationToken);
+    }
+
     public async Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,
