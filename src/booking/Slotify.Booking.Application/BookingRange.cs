@@ -4,7 +4,7 @@ namespace Slotify.Booking.Application;
 
 internal static class BookingRange
 {
-    public static BookingException? Validate(string? fromText, string? toText, TimeSpan maxLength, out DateTimeOffset from, out DateTimeOffset to)
+    public static BookingException? Validate(string? fromText, string? toText, int maxDays, out DateTimeOffset from, out DateTimeOffset to)
     {
         from = default;
         to = default;
@@ -18,7 +18,7 @@ internal static class BookingRange
             return BookingErrors.RangeNotAscending;
         }
 
-        return to - from > maxLength ? BookingErrors.RangeTooLong((int)maxLength.TotalDays) : null;
+        return to - from > TimeSpan.FromDays(maxDays) ? BookingErrors.RangeTooLong(maxDays) : null;
     }
 
     public static string Outcome(BookingException error) => error.Code.Split('.')[^1];

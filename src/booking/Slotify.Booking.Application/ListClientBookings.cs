@@ -13,11 +13,11 @@ internal sealed class ListClientBookingsHandler(
     BookingMetrics metrics,
     ILogger<ListClientBookingsHandler> logger) : IRequestHandler<ListClientBookings, Result<IReadOnlyList<BookingDetails>>>
 {
-    public static readonly TimeSpan MaxRange = TimeSpan.FromDays(90);
+    public const int MaxRangeDays = 90;
 
     public async Task<Result<IReadOnlyList<BookingDetails>>> Handle(ListClientBookings request, CancellationToken cancellationToken)
     {
-        if (BookingRange.Validate(request.From, request.To, MaxRange, out var from, out var to) is { } invalid)
+        if (BookingRange.Validate(request.From, request.To, MaxRangeDays, out var from, out var to) is { } invalid)
         {
             return Fail(invalid);
         }

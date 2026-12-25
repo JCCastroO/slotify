@@ -15,7 +15,7 @@ internal sealed class ListBusinessBookingsHandler(
     BookingMetrics metrics,
     ILogger<ListBusinessBookingsHandler> logger) : IRequestHandler<ListBusinessBookings, Result<IReadOnlyList<BookingDetails>>>
 {
-    public static readonly TimeSpan MaxRange = TimeSpan.FromDays(31);
+    public const int MaxRangeDays = 31;
 
     public async Task<Result<IReadOnlyList<BookingDetails>>> Handle(ListBusinessBookings request, CancellationToken cancellationToken)
     {
@@ -24,7 +24,7 @@ internal sealed class ListBusinessBookingsHandler(
             return Fail("business_not_found", BookingErrors.BusinessNotFound);
         }
 
-        if (BookingRange.Validate(request.From, request.To, MaxRange, out var from, out var to) is { } invalid)
+        if (BookingRange.Validate(request.From, request.To, MaxRangeDays, out var from, out var to) is { } invalid)
         {
             return Fail(BookingRange.Outcome(invalid), invalid);
         }
