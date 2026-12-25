@@ -2,7 +2,7 @@ using System.Diagnostics.Metrics;
 
 namespace Slotify.Booking.Application;
 
-internal sealed class BookingMetrics
+internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 {
     public const string MeterName = "Slotify.Booking";
 
@@ -16,6 +16,8 @@ internal sealed class BookingMetrics
 
     public const string BusinessBookingListsName = "slotify.booking.business_booking_lists";
 
+    public const string DeadlockRetriesName = "slotify.booking.deadlock_retries";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> bookingsCreated;
@@ -28,9 +30,15 @@ internal sealed class BookingMetrics
 
     private readonly Counter<long> businessBookingLists;
 
+    private readonly Counter<long> deadlockRetries;
+
     public BookingMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(MeterName);
+        deadlockRetries = meter.CreateCounter<long>(
+            DeadlockRetriesName,
+            unit: "{retry}",
+            description: "Booking transaction re-runs caused by a PostgreSQL deadlock (40P01)");
         bookingsCreated = meter.CreateCounter<long>(
             BookingsCreatedName,
             unit: "{booking}",
@@ -52,6 +60,8 @@ internal sealed class BookingMetrics
             unit: "{list}",
             description: "Owner business booking list reads by outcome");
     }
+
+    public void DeadlockRetried() => deadlockRetries.Add(1);
 
     public void BookingRead(string outcome) =>
         bookingsRead.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
