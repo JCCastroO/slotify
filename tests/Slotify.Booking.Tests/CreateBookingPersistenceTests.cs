@@ -117,6 +117,7 @@ public class CreateBookingPersistenceTests(PostgresFixture postgres)
             [Ana],
             new DateTimeOffset(2030, 5, 5, 0, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2030, 5, 8, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2030, 5, 1, 0, 0, 0, TimeSpan.Zero),
             default);
 
         var period = Assert.Single(busy);

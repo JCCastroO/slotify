@@ -74,6 +74,31 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
                 cancellationToken);
     }
 
+    public Task<int> ExpireOverduePendingAsync(
+        Guid professionalId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        Guid? excludingBookingId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var startUtc = start.ToUniversalTime();
+        var endUtc = end.ToUniversalTime();
+        var nowUtc = now.ToUniversalTime();
+        return context.Reservations
+            .Where(reservation => reservation.ProfessionalId == professionalId
+                && reservation.Id != excludingBookingId
+                && reservation.StartsAt < endUtc
+                && reservation.EndsAt > startUtc
+                && reservation.Status == ReservationStatus.Pending
+                && reservation.ExpiresAt <= nowUtc)
+            .ExecuteUpdateAsync(
+                updates => updates
+                    .SetProperty(reservation => reservation.Status, ReservationStatus.Expired)
+                    .SetProperty(reservation => reservation.Version, reservation => reservation.Version + 1),
+                cancellationToken);
+    }
+
     public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
         context.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({professionalId.ToString()}, 0))",
@@ -83,17 +108,20 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,
         DateTimeOffset to,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var active = ReservationStatuses.Active.ToArray();
         var fromUtc = from.ToUniversalTime();
         var toUtc = to.ToUniversalTime();
+        var nowUtc = now.ToUniversalTime();
         return await context.Reservations
             .AsNoTracking()
             .Where(reservation => professionalIds.Contains(reservation.ProfessionalId)
                 && reservation.StartsAt < toUtc
                 && reservation.EndsAt > fromUtc
-                && active.Contains(reservation.Status))
+                && active.Contains(reservation.Status)
+                && !(reservation.Status == ReservationStatus.Pending && reservation.ExpiresAt <= nowUtc))
             .OrderBy(reservation => reservation.StartsAt)
             .Select(reservation => new BusyPeriod(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt))
             .ToListAsync(cancellationToken);

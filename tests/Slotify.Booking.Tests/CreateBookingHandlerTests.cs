@@ -448,6 +448,9 @@ public class CreateBookingHandlerTests
                 && reservation.StartsAt < end
                 && reservation.EndsAt > start));
 
+        public Task<int> ExpireOverduePendingAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken)
         {
             Calls.Add($"lock:{professionalId}");
@@ -457,7 +460,7 @@ public class CreateBookingHandlerTests
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
             DateTimeOffset from,
-            DateTimeOffset to,
+            DateTimeOffset to, DateTimeOffset now,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 

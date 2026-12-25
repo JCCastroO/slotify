@@ -84,10 +84,12 @@ internal sealed class RescheduleBookingHandler(
         }
 
         var locked = true;
+        var expiredInline = 0;
         var result = await transactions.ExecuteAsync(
             async ct =>
             {
                 locked = true;
+                expiredInline = 0;
                 var reservation = await reservations.GetForUpdateAsync(request.BookingId, ct);
                 if (reservation is null)
                 {
@@ -107,6 +109,13 @@ internal sealed class RescheduleBookingHandler(
                     return Result.Success(new Outcome(BookingDetails.From(reservation), false));
                 }
 
+                expiredInline = await reservations.ExpireOverduePendingAsync(
+                    reservation.ProfessionalId,
+                    reservation.StartsAt,
+                    reservation.EndsAt,
+                    reservation.Id,
+                    time.GetUtcNow(),
+                    ct);
                 if (await reservations.HasActiveOverlapAsync(
                         reservation.ProfessionalId,
                         reservation.StartsAt,
@@ -127,6 +136,7 @@ internal sealed class RescheduleBookingHandler(
 
         if (result.TryGetValue(out var outcome))
         {
+            metrics.BookingsExpired(BookingMetrics.InlineExpirySource, expiredInline);
             var label = outcome.Moved ? "rescheduled" : "unchanged";
             metrics.BookingRescheduled(label, actor.Value);
             logger.LogInformation("Booking {BookingId} reschedule finished: {Outcome}", request.BookingId, label);
