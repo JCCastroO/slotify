@@ -301,7 +301,7 @@ public class CreateBookingHandlerTests
         var result = await Book();
 
         Assert.Equal("booking.conflict.slot_taken", Error(result).Code);
-        AssertCounted("slot_taken");
+        AssertCounted("constraint_rejected");
     }
 
     private static Reservation Existing(DateTimeOffset start, DateTimeOffset end, Guid? professionalId = null) =>

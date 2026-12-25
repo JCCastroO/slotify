@@ -65,14 +65,14 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Migration_creates_the_three_indexes_without_foreign_keys()
+    public async Task Migration_creates_the_indexes_and_the_exclusion_index_without_foreign_keys()
     {
         var connectionString = await MigratedAsync();
 
         var indexes = await Strings(connectionString, "SELECT indexname FROM pg_indexes WHERE schemaname = 'booking' AND tablename = 'bookings' ORDER BY indexname");
 
         Assert.Equal(
-            ["ix_bookings_business_id_starts_at", "ix_bookings_client_id_starts_at", "ix_bookings_professional_id_starts_at", "pk_bookings"],
+            ["ex_bookings_no_overlap", "ix_bookings_business_id_starts_at", "ix_bookings_client_id_starts_at", "ix_bookings_professional_id_starts_at", "pk_bookings"],
             indexes);
         Assert.Equal(0L, await Scalar<long>(connectionString, "SELECT count(*) FROM pg_constraint WHERE conrelid = 'booking.bookings'::regclass AND contype = 'f'"));
     }
@@ -184,12 +184,11 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         var from = Start;
         var to = Start.AddHours(2);
         var inside = await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(30)));
-        var pending = await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(60)), ReservationStatus.Pending);
-        await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(75)), ReservationStatus.Cancelled);
-        await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(90)), ReservationStatus.Expired);
+        var pending = await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(75), 15), ReservationStatus.Pending);
+        await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(90), 15), ReservationStatus.Cancelled);
+        await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(90), 15), ReservationStatus.Expired);
         var straddlesFrom = await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(-30)));
-        var straddlesTo = await SaveAsync(connectionString, NewReservation(professional, to.AddMinutes(-15)));
-        await SaveAsync(connectionString, NewReservation(professional, from.AddMinutes(-45)));
+        var straddlesTo = await SaveAsync(connectionString, NewReservation(professional, to.AddMinutes(-15), 15));
         await SaveAsync(connectionString, NewReservation(professional, to));
         await SaveAsync(connectionString, NewReservation(Guid.NewGuid(), from.AddMinutes(30)));
 
@@ -201,6 +200,19 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
             periods.Select(period => period.Start));
         Assert.All(periods, period => Assert.Equal(professional, period.ProfessionalId));
         Assert.Equal(inside.EndsAt, periods[1].End);
+    }
+
+    [Fact]
+    public async Task A_booking_that_ends_exactly_when_the_window_starts_is_not_busy()
+    {
+        var connectionString = await MigratedAsync();
+        var professional = Guid.NewGuid();
+        await SaveAsync(connectionString, NewReservation(professional, Start.AddMinutes(-45)));
+
+        await using var context = NewContext(connectionString);
+        var periods = await new ReservationRepository(context).ListBusyPeriodsAsync([professional], Start, Start.AddHours(2), default);
+
+        Assert.Empty(periods);
     }
 
     [Fact]
