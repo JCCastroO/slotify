@@ -15,6 +15,8 @@ internal sealed class BookingDbContext(DbContextOptions<BookingDbContext> option
 
     public DbSet<Reservation> Reservations => Set<Reservation>();
 
+    public DbSet<IdempotencyKeyRecord> IdempotencyKeyRecords => Set<IdempotencyKeyRecord>();
+
     async Task<Result> IBookingUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
