@@ -14,6 +14,8 @@ internal sealed class BookingMetrics
 
     public const string BookingListsName = "slotify.booking.booking_lists";
 
+    public const string BusinessBookingListsName = "slotify.booking.business_booking_lists";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> bookingsCreated;
@@ -23,6 +25,8 @@ internal sealed class BookingMetrics
     private readonly Counter<long> bookingsRead;
 
     private readonly Counter<long> bookingLists;
+
+    private readonly Counter<long> businessBookingLists;
 
     public BookingMetrics(IMeterFactory meterFactory)
     {
@@ -43,6 +47,10 @@ internal sealed class BookingMetrics
             BookingListsName,
             unit: "{list}",
             description: "Client booking list reads by outcome");
+        businessBookingLists = meter.CreateCounter<long>(
+            BusinessBookingListsName,
+            unit: "{list}",
+            description: "Owner business booking list reads by outcome");
     }
 
     public void BookingRead(string outcome) =>
@@ -50,6 +58,9 @@ internal sealed class BookingMetrics
 
     public void BookingsListed(string outcome) =>
         bookingLists.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+
+    public void BusinessBookingsListed(string outcome) =>
+        businessBookingLists.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
 
     public void BookingCreated(string outcome) =>
         bookingsCreated.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));

@@ -28,6 +28,26 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Reservation>> ListByBusinessAsync(
+        Guid businessId,
+        Guid? professionalId,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var fromUtc = from.ToUniversalTime();
+        var toUtc = to.ToUniversalTime();
+        return await context.Reservations
+            .AsNoTracking()
+            .Where(reservation => reservation.BusinessId == businessId
+                && (professionalId == null || reservation.ProfessionalId == professionalId)
+                && reservation.StartsAt >= fromUtc
+                && reservation.StartsAt < toUtc)
+            .OrderBy(reservation => reservation.StartsAt)
+            .ThenBy(reservation => reservation.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
         context.Reservations
             .FromSqlInterpolated($"SELECT * FROM booking.bookings WHERE id = {id} FOR NO KEY UPDATE")

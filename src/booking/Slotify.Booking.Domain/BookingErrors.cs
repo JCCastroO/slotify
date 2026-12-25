@@ -48,10 +48,10 @@ public static class BookingErrors
         "The date range is not valid.",
         new Dictionary<string, string[]> { ["range"] = ["to must be after from."] });
 
-    public static BookingException RangeTooLong { get; } = new(
+    public static BookingException RangeTooLong(int maxDays) => new(
         "booking.validation.range_too_long",
         "The date range is too long.",
-        new Dictionary<string, string[]> { ["range"] = ["The range between from and to must not be longer than 90 days."] });
+        new Dictionary<string, string[]> { ["range"] = [$"The range between from and to must not be longer than {maxDays} days."] });
 
     public static BookingException ItemInactive { get; } =
         new("booking.conflict.item_inactive", "The service or the professional is inactive.");
