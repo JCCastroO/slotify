@@ -38,6 +38,21 @@ public static class BookingErrors
         "The start time is not valid.",
         new Dictionary<string, string[]> { ["startsAt"] = ["The start time must be an ISO 8601 date and time with an offset."] });
 
+    public static BookingException InvalidRange { get; } = new(
+        "booking.validation.invalid_range",
+        "The date range is not valid.",
+        new Dictionary<string, string[]> { ["range"] = ["from and to are required and must be ISO 8601 dates and times with an offset."] });
+
+    public static BookingException RangeNotAscending { get; } = new(
+        "booking.validation.invalid_range",
+        "The date range is not valid.",
+        new Dictionary<string, string[]> { ["range"] = ["to must be after from."] });
+
+    public static BookingException RangeTooLong { get; } = new(
+        "booking.validation.range_too_long",
+        "The date range is too long.",
+        new Dictionary<string, string[]> { ["range"] = ["The range between from and to must not be longer than 90 days."] });
+
     public static BookingException ItemInactive { get; } =
         new("booking.conflict.item_inactive", "The service or the professional is inactive.");
 

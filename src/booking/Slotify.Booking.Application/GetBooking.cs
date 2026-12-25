@@ -20,7 +20,22 @@ public sealed record BookingDetails(
     int DurationMinutes,
     int PriceInCents,
     string Currency,
-    string Status);
+    string Status)
+{
+    internal static BookingDetails From(Reservation reservation) => new(
+        reservation.Id,
+        reservation.BusinessId,
+        reservation.ProfessionalId,
+        reservation.ServiceId,
+        reservation.ClientId,
+        reservation.StartsAt,
+        reservation.EndsAt,
+        reservation.ServiceName,
+        reservation.DurationMinutes,
+        reservation.PriceInCents,
+        reservation.Currency,
+        reservation.Status.ToString().ToLowerInvariant());
+}
 
 internal sealed class GetBookingHandler(
     IReservationRepository reservations,
@@ -39,19 +54,7 @@ internal sealed class GetBookingHandler(
         }
 
         metrics.BookingRead("success");
-        return Result.Success(new BookingDetails(
-            reservation.Id,
-            reservation.BusinessId,
-            reservation.ProfessionalId,
-            reservation.ServiceId,
-            reservation.ClientId,
-            reservation.StartsAt,
-            reservation.EndsAt,
-            reservation.ServiceName,
-            reservation.DurationMinutes,
-            reservation.PriceInCents,
-            reservation.Currency,
-            reservation.Status.ToString().ToLowerInvariant()));
+        return Result.Success(BookingDetails.From(reservation));
     }
 
     private async Task<bool> CanSeeAsync(Reservation reservation, Guid userId, CancellationToken cancellationToken) =>

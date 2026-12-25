@@ -24,19 +24,7 @@ internal static class BookingGetEndpoint
                 }
 
                 return (await sender.Send(new GetBooking(parsedBookingId, userId), cancellationToken))
-                    .ToHttpResult(http, booking => TypedResults.Ok(new BookingResponse(
-                        booking.Id,
-                        booking.BusinessId,
-                        booking.ProfessionalId,
-                        booking.ServiceId,
-                        booking.ClientId,
-                        booking.StartsAt,
-                        booking.EndsAt,
-                        booking.ServiceName,
-                        booking.DurationMinutes,
-                        booking.PriceInCents,
-                        booking.Currency,
-                        booking.Status)));
+                    .ToHttpResult(http, booking => TypedResults.Ok(BookingResponse.From(booking)));
             })
             .WithName("BookingGet")
             .WithSummary("Reads a booking, for its client or for the owner of its business.")
@@ -65,6 +53,20 @@ internal static class BookingGetEndpoint
         string Currency,
         string Status)
     {
+        public static BookingResponse From(BookingDetails booking) => new(
+            booking.Id,
+            booking.BusinessId,
+            booking.ProfessionalId,
+            booking.ServiceId,
+            booking.ClientId,
+            booking.StartsAt,
+            booking.EndsAt,
+            booking.ServiceName,
+            booking.DurationMinutes,
+            booking.PriceInCents,
+            booking.Currency,
+            booking.Status);
+
         public override string ToString() => nameof(BookingResponse);
     }
 }

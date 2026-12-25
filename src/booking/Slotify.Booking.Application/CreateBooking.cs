@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using OperationResult;
@@ -25,7 +23,7 @@ public sealed record CreatedBooking(
     string Currency,
     string Status);
 
-internal sealed partial class CreateBookingHandler(
+internal sealed class CreateBookingHandler(
     ISchedulingReadContract scheduling,
     IReservationRepository reservations,
     IBookingTransactions transactions,
@@ -34,12 +32,6 @@ internal sealed partial class CreateBookingHandler(
     BookingMetrics metrics,
     ILogger<CreateBookingHandler> logger) : IRequestHandler<CreateBooking, Result<CreatedBooking>>
 {
-    private static readonly string[] StartsAtFormats =
-    [
-        "yyyy-MM-dd'T'HH:mm:ssK",
-        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
-    ];
-
     public async Task<Result<CreatedBooking>> Handle(CreateBooking request, CancellationToken cancellationToken)
     {
         if (request.BusinessId == Guid.Empty || request.ServiceId == Guid.Empty
@@ -48,7 +40,7 @@ internal sealed partial class CreateBookingHandler(
             return Fail("invalid_request", BookingErrors.InvalidRequest);
         }
 
-        if (!TryParseStartsAt(request.StartsAt, out var startsAt))
+        if (!OffsetTimestamp.TryParse(request.StartsAt, out var startsAt))
         {
             return Fail("invalid_starts_at", BookingErrors.InvalidStartsAt);
         }
@@ -156,14 +148,6 @@ internal sealed partial class CreateBookingHandler(
             reservation.Currency,
             reservation.Status.ToString().ToLowerInvariant());
 
-    private static bool TryParseStartsAt(string? value, out DateTimeOffset startsAt)
-    {
-        startsAt = default;
-        return value is not null
-            && OffsetSuffix().IsMatch(value)
-            && DateTimeOffset.TryParseExact(value, StartsAtFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out startsAt);
-    }
-
     private Result<CreatedBooking> MapReadFailure(SchedulingReadStatus status) =>
         status switch
         {
@@ -183,7 +167,4 @@ internal sealed partial class CreateBookingHandler(
         logger.LogInformation("Booking not created: {ErrorCode}", error.Code);
         return Result.Error<CreatedBooking>(error);
     }
-
-    [GeneratedRegex(@"(?:[zZ]|[+-]\d{2}:\d{2})$")]
-    private static partial Regex OffsetSuffix();
 }
