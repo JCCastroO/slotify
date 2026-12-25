@@ -32,6 +32,8 @@ internal sealed class CreateBookingHandler(
     BookingMetrics metrics,
     ILogger<CreateBookingHandler> logger) : IRequestHandler<CreateBooking, Result<CreatedBooking>>
 {
+    private const string ConstraintRejectedOutcome = "constraint_rejected";
+
     public async Task<Result<CreatedBooking>> Handle(CreateBooking request, CancellationToken cancellationToken)
     {
         if (request.BusinessId == Guid.Empty || request.ServiceId == Guid.Empty
@@ -98,6 +100,7 @@ internal sealed class CreateBookingHandler(
             new BookedService(data.Service.Name, data.Service.DurationMinutes, data.Service.PriceInCents, data.Service.Currency),
             now);
         var created = ToCreated(reservation);
+        var constraintRejected = false;
 
         var result = await transactions.ExecuteAsync(
             async ct =>
@@ -109,6 +112,7 @@ internal sealed class CreateBookingHandler(
 
                 reservations.Add(reservation);
                 var saved = await unitOfWork.SaveChangesAsync(ct);
+                constraintRejected = !saved.IsSuccess;
                 return saved.IsSuccess
                     ? Result.Success(created)
                     : Result.Error<CreatedBooking>(saved.Exception!);
@@ -118,7 +122,9 @@ internal sealed class CreateBookingHandler(
 
         if (!result.IsSuccess)
         {
-            var outcome = result.Exception is BookingException failure ? failure.Code.Split('.')[^1] : "error";
+            var outcome = constraintRejected
+                ? ConstraintRejectedOutcome
+                : result.Exception is BookingException failure ? failure.Code.Split('.')[^1] : "error";
             metrics.BookingCreated(outcome);
             logger.LogInformation("Booking not created: {Outcome}", outcome);
             return result;

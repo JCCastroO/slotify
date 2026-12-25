@@ -4,7 +4,12 @@ namespace Slotify.Booking.Infrastructure.Persistence;
 
 internal static class ConstraintViolationErrors
 {
-    private static readonly Dictionary<string, BookingException> ByConstraint = new(StringComparer.Ordinal);
+    public const string NoOverlapConstraint = "ex_bookings_no_overlap";
+
+    private static readonly Dictionary<string, BookingException> ByConstraint = new(StringComparer.Ordinal)
+    {
+        [NoOverlapConstraint] = BookingErrors.SlotTaken,
+    };
 
     public static bool TryGet(string? constraintName, out BookingException error)
     {
