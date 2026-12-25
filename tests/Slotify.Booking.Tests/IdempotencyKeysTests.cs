@@ -64,7 +64,7 @@ public class IdempotencyKeysTests(PostgresFixture postgres)
         var response = new CreatedBooking(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), client,
             new DateTimeOffset(2030, 5, 6, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2030, 5, 6, 10, 30, 0, TimeSpan.Zero),
-            "Haircut", 30, 5000, "BRL", "pending");
+            "Haircut", 30, 5000, "BRL", "pending", new DateTimeOffset(2030, 5, 1, 9, 15, 0, TimeSpan.Zero));
         await using var context = NewContext(connectionString);
         var keys = new IdempotencyKeys(context);
         await keys.TryInsertAsync(client, "abc", Hash, default);

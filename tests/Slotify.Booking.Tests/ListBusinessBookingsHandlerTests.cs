@@ -48,7 +48,7 @@ public class ListBusinessBookingsHandlerTests
     public async Task The_owner_gets_the_mapped_bookings_and_the_filters_reach_the_repository_in_utc()
     {
         var professional = Guid.NewGuid();
-        reservations.Result.Add(Reservation.Create(BusinessId, professional, Guid.NewGuid(), Guid.NewGuid(), Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-1)));
+        reservations.Result.Add(Reservation.Create(BusinessId, professional, Guid.NewGuid(), Guid.NewGuid(), Start, new BookedService("Cut", 60, 0, "BRL"), Start.AddDays(-1)));
 
         var result = await List("2030-05-01T00:00:00-03:00", "2030-05-31T00:00:00-03:00", professional);
 

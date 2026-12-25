@@ -38,7 +38,7 @@ public class CancelBookingEndpointTests(PostgresFixture postgres)
         var factory = ApiFactory.Create("Development", connectionString);
         var client = factory.CreateClient();
         var owner = await TokenAsync(client, "ana@example.com", "owner");
-        var scenario = await SeedAsync(client, owner);
+        var scenario = await SeedAsync(client, owner, 0);
         var clientToken = await TokenAsync(client, "bruno@example.com", "client");
         var id = await CreateAsync(client, clientToken, Url(scenario.Business), Body(scenario));
         return (factory, client, connectionString, owner, clientToken, id);

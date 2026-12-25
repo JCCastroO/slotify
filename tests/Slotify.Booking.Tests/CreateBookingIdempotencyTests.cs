@@ -138,6 +138,10 @@ public class CreateBookingIdempotencyTests(PostgresFixture postgres)
         var second = await Book(connectionString, client, "key-1", meterFactory: meterFactory);
 
         Assert.Equal(Value(first), Value(second));
+        Assert.Equal("pending", Value(second).Status);
+        Assert.NotNull(Value(second).ExpiresAt);
+        Assert.Equal(Value(first).ExpiresAt, Value(second).ExpiresAt);
+        Assert.All(counter.GetMeasurementSnapshot(), measurement => Assert.Equal("pending", measurement.Tags["status"]?.ToString()));
         Assert.Equal(
             ["success", "idempotent_replay"],
             counter.GetMeasurementSnapshot().Select(measurement => measurement.Tags["outcome"]?.ToString()));

@@ -53,13 +53,14 @@ public class CreateBookingHandlerTests
             NullLogger<CreateBookingHandler>.Instance)
             .Handle(new CreateBooking(BusinessId, clientId ?? ClientId, ServiceId, professionalId ?? Ana, startsAt, key), default);
 
-    private void AssertCounted(string outcome)
+    private void AssertCounted(string outcome, string? status = null)
     {
         var measurement = Assert.Single(counter.GetMeasurementSnapshot());
         Assert.Equal(1, measurement.Value);
-        var tag = Assert.Single(measurement.Tags);
-        Assert.Equal("outcome", tag.Key);
-        Assert.Equal(outcome, tag.Value);
+        var tags = measurement.Tags.ToDictionary(tag => tag.Key, tag => tag.Value);
+        Assert.Equal(outcome, tags["outcome"]);
+        Assert.Equal(status, tags.GetValueOrDefault("status"));
+        Assert.Equal(status is null ? 1 : 2, tags.Count);
     }
 
     private static BookingException Error(Result<CreatedBooking> result)
@@ -69,7 +70,7 @@ public class CreateBookingHandlerTests
     }
 
     [Fact]
-    public async Task Offered_free_slot_is_stored_as_confirmed_for_the_client_with_a_copy_of_the_service()
+    public async Task A_priced_service_is_stored_as_pending_expiring_fifteen_minutes_after_now_for_the_client_with_a_copy_of_the_service()
     {
         var result = await Book();
 
@@ -77,12 +78,30 @@ public class CreateBookingHandlerTests
         var stored = Assert.Single(reservations.Stored);
         Assert.Equal(created.Id, stored.Id);
         Assert.Equal(ClientId, stored.ClientId);
-        Assert.Equal(ReservationStatus.Confirmed, stored.Status);
+        Assert.Equal(ReservationStatus.Pending, stored.Status);
+        Assert.Equal(Now.AddMinutes(15), stored.ExpiresAt);
         Assert.Equal(At(10), stored.StartsAt);
         Assert.Equal(At(11), stored.EndsAt);
         Assert.Equal(("Haircut", 60, 5000, "BRL"), (stored.ServiceName, stored.DurationMinutes, stored.PriceInCents, stored.Currency));
+        Assert.Equal("pending", created.Status);
+        Assert.Equal(Now.AddMinutes(15), created.ExpiresAt);
+        AssertCounted("success", "pending");
+    }
+
+    [Fact]
+    public async Task A_free_service_is_stored_as_confirmed_without_an_expiry()
+    {
+        contract.Result = SchedulingReadResult.Found(Data(price: 0));
+
+        var result = await Book();
+
+        Assert.True(result.TryGetValue(out var created));
+        var stored = Assert.Single(reservations.Stored);
+        Assert.Equal(ReservationStatus.Confirmed, stored.Status);
+        Assert.Null(stored.ExpiresAt);
         Assert.Equal("confirmed", created.Status);
-        AssertCounted("success");
+        Assert.Null(created.ExpiresAt);
+        AssertCounted("success", "confirmed");
     }
 
     [Fact]

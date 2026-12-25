@@ -27,7 +27,7 @@ public class CancelBookingHandlerTests
     public CancelBookingHandlerTests()
     {
         counter = new MetricCollector<long>(meterFactory, BookingMetrics.MeterName, BookingMetrics.BookingsCancelledName);
-        stored = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));
+        stored = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 0, "BRL"), Start.AddDays(-2));
         reservations.Stored.Add(stored);
         ownership.Owners.Add((BusinessId, OwnerId));
     }
@@ -225,7 +225,7 @@ public class CancelBookingHandlerTests
         Assert.True((await Cancel(stored.Id, ClientId)).IsSuccess);
         await Cancel(stored.Id, ClientId);
         now = Start.AddMinutes(1);
-        var other = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));
+        var other = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 0, "BRL"), Start.AddDays(-2));
         reservations.Stored.Add(other);
         await Cancel(other.Id, ClientId);
 
@@ -234,7 +234,7 @@ public class CancelBookingHandlerTests
 
     private Reservation Expired()
     {
-        var reservation = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));
+        var reservation = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 0, "BRL"), Start.AddDays(-2));
         typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetValue(reservation, ReservationStatus.Expired);
         reservations.Stored.Add(reservation);
         return reservation;

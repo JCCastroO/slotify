@@ -95,13 +95,14 @@ public class ReservationPersistenceTests(PostgresFixture postgres)
         Assert.Equal(CreatedAt.UtcDateTime, loaded.CreatedAt.UtcDateTime);
         Assert.Equal("Haircut", loaded.ServiceName);
         Assert.Equal("BRL", loaded.Currency);
-        Assert.Equal(ReservationStatus.Confirmed, loaded.Status);
+        Assert.Equal(ReservationStatus.Pending, loaded.Status);
+        Assert.Equal(CreatedAt.AddMinutes(15).UtcDateTime, loaded.ExpiresAt!.Value.UtcDateTime);
         Assert.Equal(1, loaded.Version);
         Assert.Equal(
             "timestamp with time zone",
             await Scalar<string>(connectionString, "SELECT data_type FROM information_schema.columns WHERE table_schema = 'booking' AND table_name = 'bookings' AND column_name = 'starts_at'"));
         Assert.Equal(
-            "confirmed",
+            "pending",
             await Scalar<string>(connectionString, $"SELECT status FROM booking.bookings WHERE id = '{saved.Id}'"));
     }
 

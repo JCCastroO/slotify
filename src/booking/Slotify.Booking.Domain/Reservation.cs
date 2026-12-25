@@ -4,6 +4,8 @@ namespace Slotify.Booking.Domain;
 
 public sealed class Reservation
 {
+    public static readonly TimeSpan PaymentWindow = TimeSpan.FromMinutes(15);
+
     private static readonly TimeSpan ClientChangeWindow = TimeSpan.FromHours(2);
 
     private Reservation()
@@ -33,9 +35,17 @@ public sealed class Reservation
         DurationMinutes = service.DurationMinutes;
         PriceInCents = service.PriceInCents;
         Currency = service.Currency;
-        Status = ReservationStatus.Confirmed;
         Version = 1;
         CreatedAt = createdAt;
+        if (service.PriceInCents > 0)
+        {
+            Status = ReservationStatus.Pending;
+            ExpiresAt = createdAt + PaymentWindow;
+        }
+        else
+        {
+            Status = ReservationStatus.Confirmed;
+        }
     }
 
     public Guid Id { get; private set; }

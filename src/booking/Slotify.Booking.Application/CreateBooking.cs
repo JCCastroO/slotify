@@ -21,7 +21,8 @@ public sealed record CreatedBooking(
     int DurationMinutes,
     int PriceInCents,
     string Currency,
-    string Status);
+    string Status,
+    DateTimeOffset? ExpiresAt);
 
 internal sealed class CreateBookingHandler(
     ISchedulingReadContract scheduling,
@@ -152,7 +153,7 @@ internal sealed class CreateBookingHandler(
 
         if (replayed && result.TryGetValue(out var replay))
         {
-            metrics.BookingCreated("idempotent_replay");
+            metrics.BookingCreated("idempotent_replay", replay.Status);
             logger.LogInformation("Booking {BookingId} replayed from an idempotency key", replay.Id);
             return result;
         }
@@ -167,7 +168,7 @@ internal sealed class CreateBookingHandler(
             return result;
         }
 
-        metrics.BookingCreated("success");
+        metrics.BookingCreated("success", created.Status);
         logger.LogInformation(
             "Booking {BookingId} created for service {ServiceId} with professional {ProfessionalId}",
             created.Id,
@@ -189,7 +190,8 @@ internal sealed class CreateBookingHandler(
             reservation.DurationMinutes,
             reservation.PriceInCents,
             reservation.Currency,
-            reservation.Status.ToString().ToLowerInvariant());
+            reservation.Status.ToString().ToLowerInvariant(),
+            reservation.ExpiresAt);
 
     private Result<CreatedBooking> MapReadFailure(SchedulingReadStatus status) =>
         status switch

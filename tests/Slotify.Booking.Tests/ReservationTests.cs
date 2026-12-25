@@ -36,7 +36,8 @@ public class ReservationTests
         Assert.Equal(5000, reservation.PriceInCents);
         Assert.Equal("BRL", reservation.Currency);
         Assert.Equal(Start.AddMinutes(45), reservation.EndsAt);
-        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        Assert.Equal(ReservationStatus.Pending, reservation.Status);
+        Assert.Equal(CreatedAt.AddMinutes(15), reservation.ExpiresAt);
         Assert.Equal(1, reservation.Version);
         Assert.Equal(CreatedAt, reservation.CreatedAt);
         Assert.Null(reservation.CancelledAt);

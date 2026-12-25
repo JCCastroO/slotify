@@ -59,7 +59,7 @@ public class GetBookingHandlerTests
         Assert.Equal(60, booking.DurationMinutes);
         Assert.Equal(5000, booking.PriceInCents);
         Assert.Equal("BRL", booking.Currency);
-        Assert.Equal("confirmed", booking.Status);
+        Assert.Equal("pending", booking.Status);
         Assert.Equal(Start, booking.StartsAt);
         Assert.Equal(Start.AddHours(1), booking.EndsAt);
         Assert.Equal(0, ownership.Calls);

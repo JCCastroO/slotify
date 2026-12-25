@@ -41,7 +41,7 @@ public class RescheduleBookingPersistenceTests(PostgresFixture postgres)
 
     private static readonly SchedulingData Data = new(
         "UTC",
-        new ServiceSnapshot(ServiceId, "Haircut", 60, 5000, "BRL", true),
+        new ServiceSnapshot(ServiceId, "Haircut", 60, 0, "BRL", true),
         [new ProfessionalSchedule(Ana, [new CatalogWorkingInterval(DayOfWeek.Monday, new TimeOnly(9, 0), new TimeOnly(17, 0))], [])]);
 
     private static async Task<Guid> BookAsync(string connectionString, Guid clientId, string startsAt)
