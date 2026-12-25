@@ -33,6 +33,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string OutcomeTag = "outcome";
 
+    public const string StatusTag = "status";
+
     public const string ActorTag = "actor";
 
     private readonly Counter<long> bookingsCreated;
@@ -69,7 +71,7 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
         bookingsCreated = meter.CreateCounter<long>(
             BookingsCreatedName,
             unit: "{booking}",
-            description: "Booking creation attempts by outcome");
+            description: "Booking creation attempts by outcome and, when a booking is returned, its status");
         bookingsCancelled = meter.CreateCounter<long>(
             BookingsCancelledName,
             unit: "{booking}",
@@ -119,8 +121,19 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     public void BusinessBookingsListed(string outcome) =>
         businessBookingLists.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
 
-    public void BookingCreated(string outcome) =>
-        bookingsCreated.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+    public void BookingCreated(string outcome, string? status = null)
+    {
+        if (status is null)
+        {
+            bookingsCreated.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+            return;
+        }
+
+        bookingsCreated.Add(
+            1,
+            new KeyValuePair<string, object?>(OutcomeTag, outcome),
+            new KeyValuePair<string, object?>(StatusTag, status));
+    }
 
     public void BookingCancelled(string outcome, BookingActor? actor)
     {

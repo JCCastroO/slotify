@@ -72,11 +72,11 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
 
     internal sealed record Scenario(Guid Business, Guid Service, Guid Professional);
 
-    internal static async Task<Scenario> SeedAsync(HttpClient client, string owner)
+    internal static async Task<Scenario> SeedAsync(HttpClient client, string owner, int priceInCents = 5000)
     {
         var business = await CreateAsync(client, owner, "/v1/catalog/businesses", new { name = "Acme", timeZone = "America/Sao_Paulo" });
         var root = $"/v1/catalog/businesses/{business}";
-        var service = await CreateAsync(client, owner, $"{root}/services", new { name = "Cut", durationMinutes = 60, priceInCents = 5000 });
+        var service = await CreateAsync(client, owner, $"{root}/services", new { name = "Cut", durationMinutes = 60, priceInCents });
         var professional = await CreateAsync(client, owner, $"{root}/professionals", new { name = "Maria" });
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(client, HttpMethod.Put, $"{root}/professionals/{professional}/services/{service}", owner)).StatusCode);
         var hours = new { days = Days.Select(day => new { day, intervals = new[] { new { start = "09:00", end = "11:00" } } }) };
@@ -113,12 +113,31 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
         Assert.Equal(scenario.Business, body.GetProperty("businessId").GetGuid());
         Assert.Equal(scenario.Service, body.GetProperty("serviceId").GetGuid());
         Assert.Equal(scenario.Professional, body.GetProperty("professionalId").GetGuid());
-        Assert.Equal("confirmed", body.GetProperty("status").GetString());
+        Assert.Equal("pending", body.GetProperty("status").GetString());
+        Assert.True(body.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddMinutes(14));
+        Assert.True(body.GetProperty("expiresAt").GetDateTimeOffset() <= DateTimeOffset.UtcNow.AddMinutes(15));
         Assert.Equal("Cut", body.GetProperty("serviceName").GetString());
         Assert.Equal(60, body.GetProperty("durationMinutes").GetInt32());
         Assert.Equal(5000, body.GetProperty("priceInCents").GetInt32());
         Assert.Equal(DateTimeOffset.Parse(StartsAt()), body.GetProperty("startsAt").GetDateTimeOffset());
         Assert.Equal(DateTimeOffset.Parse(StartsAt()).AddHours(1), body.GetProperty("endsAt").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task A_free_service_returns_201_confirmed_with_a_null_expires_at()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var owner = await TokenAsync(client, "ana@example.com", "owner");
+        var scenario = await SeedAsync(client, owner, 0);
+        var clientToken = await TokenAsync(client, "bruno@example.com", "client");
+
+        var response = await SendAsync(client, HttpMethod.Post, Url(scenario.Business), clientToken, Body(scenario));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("confirmed", body.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("expiresAt").ValueKind);
     }
 
     [Fact]

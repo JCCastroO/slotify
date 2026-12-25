@@ -66,7 +66,7 @@ public class CreateBookingPersistenceTests(PostgresFixture postgres)
         var result = await Book(connectionString, contract, "2030-05-06T10:00:00Z");
 
         Assert.True(result.TryGetValue(out var created));
-        Assert.Equal(1L, await Scalar<long>(connectionString, $"SELECT count(*) FROM booking.bookings WHERE id = '{created.Id}' AND status = 'confirmed' AND client_id = '{ClientId}'"));
+        Assert.Equal(1L, await Scalar<long>(connectionString, $"SELECT count(*) FROM booking.bookings WHERE id = '{created.Id}' AND status = 'pending' AND expires_at IS NOT NULL AND client_id = '{ClientId}'"));
     }
 
     [Fact]

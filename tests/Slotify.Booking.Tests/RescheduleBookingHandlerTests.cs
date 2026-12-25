@@ -39,7 +39,7 @@ public class RescheduleBookingHandlerTests
     }
 
     private static Reservation NewBooking(Guid professionalId, DateTimeOffset start) =>
-        Reservation.Create(BusinessId, professionalId, ServiceId, ClientId, start, new BookedService("Cut", 60, 5000, "BRL"), start.AddDays(-10));
+        Reservation.Create(BusinessId, professionalId, ServiceId, ClientId, start, new BookedService("Cut", 60, 0, "BRL"), start.AddDays(-10));
 
     private Task<Result<BookingDetails>> Reschedule(string? startsAt, Guid? professionalId = null, Guid? userId = null, Guid? bookingId = null) =>
         new RescheduleBookingHandler(

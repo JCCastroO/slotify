@@ -41,7 +41,7 @@ public class ListClientBookingsHandlerTests
     [Fact]
     public async Task A_valid_range_returns_the_mapped_bookings_and_asks_for_the_caller_and_the_utc_range()
     {
-        reservations.Result.Add(Reservation.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-1)));
+        reservations.Result.Add(Reservation.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 0, "BRL"), Start.AddDays(-1)));
 
         var result = await List("2030-05-01T00:00:00-03:00", "2030-05-31T00:00:00-03:00");
 

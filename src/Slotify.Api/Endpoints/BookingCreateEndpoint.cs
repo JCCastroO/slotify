@@ -49,11 +49,12 @@ internal static class BookingCreateEndpoint
                             booking.DurationMinutes,
                             booking.PriceInCents,
                             booking.Currency,
-                            booking.Status)));
+                            booking.Status,
+                            booking.ExpiresAt)));
             })
             .WithName(OperationId)
             .WithSummary("Books a slot for the signed-in client.")
-            .WithDescription("The client comes only from the access token; any clientId in the body is ignored. startsAt is an ISO 8601 date and time with an offset and must be a time the slots endpoint would offer. The service name, duration and price are copied into the booking, which starts as confirmed. The Location header is /v1/booking/bookings/{id}. The Idempotency-Key header is required: exactly one value of 1 to 100 visible ASCII characters (0x21 to 0x7E, so no space, control or non-ASCII character), case-sensitive and not trimmed; repeating the request with the same key and the same body returns the first booking again, and the same key with a different body returns 409. Errors: 400 booking.validation.idempotency_key_required when the header is missing, repeated, empty, longer than 100 characters or has a character outside 0x21 to 0x7E; 400 booking.validation.invalid_starts_at when startsAt is missing, has no offset or is not a real date and time; 400 booking.validation.invalid_request when the service or professional id is missing or empty (a malformed id or body also returns 400 bad_request); 404 booking.not_found.business, booking.not_found.service or booking.not_found.professional when it is unknown; 409 booking.conflict.item_inactive when the service or the professional is inactive; 409 booking.conflict.slot_taken when an active booking overlaps; 409 booking.conflict.idempotency_key_reused when the key was used with a different request; 422 booking.business.slot_not_offered when the time is outside working hours, off the grid, in the past, too far ahead or on a day off; 422 booking.business.service_not_offered when the professional does not do the service; 422 booking.business.unknown_time_zone when the business time zone is unknown; 401 without a valid token; 403 without the client role.")
+            .WithDescription("The client comes only from the access token; any clientId in the body is ignored. startsAt is an ISO 8601 date and time with an offset and must be a time the slots endpoint would offer. The service name, duration and price are copied into the booking, which starts as pending with expiresAt 15 minutes after creation when the service price is above zero (the deposit must be paid before then), or as confirmed with a null expiresAt when the service is free. The status is therefore pending or confirmed. A replay returns the same status and expiresAt as the first response. The Location header is /v1/booking/bookings/{id}. The Idempotency-Key header is required: exactly one value of 1 to 100 visible ASCII characters (0x21 to 0x7E, so no space, control or non-ASCII character), case-sensitive and not trimmed; repeating the request with the same key and the same body returns the first booking again, and the same key with a different body returns 409. Errors: 400 booking.validation.idempotency_key_required when the header is missing, repeated, empty, longer than 100 characters or has a character outside 0x21 to 0x7E; 400 booking.validation.invalid_starts_at when startsAt is missing, has no offset or is not a real date and time; 400 booking.validation.invalid_request when the service or professional id is missing or empty (a malformed id or body also returns 400 bad_request); 404 booking.not_found.business, booking.not_found.service or booking.not_found.professional when it is unknown; 409 booking.conflict.item_inactive when the service or the professional is inactive; 409 booking.conflict.slot_taken when an active booking overlaps; 409 booking.conflict.idempotency_key_reused when the key was used with a different request; 422 booking.business.slot_not_offered when the time is outside working hours, off the grid, in the past, too far ahead or on a day off; 422 booking.business.service_not_offered when the professional does not do the service; 422 booking.business.unknown_time_zone when the business time zone is unknown; 401 without a valid token; 403 without the client role.")
             .RequireAuthorization(AuthorizationPolicies.Client)
             .WithMetadata(new RequestBodyLimit.Metadata(MaxBodyBytes))
             .Accepts<CreateBookingRequest>("application/json")
@@ -95,7 +96,8 @@ internal static class BookingCreateEndpoint
         int DurationMinutes,
         int PriceInCents,
         string Currency,
-        string Status)
+        string Status,
+        DateTimeOffset? ExpiresAt)
     {
         public override string ToString() => nameof(CreateBookingResponse);
     }

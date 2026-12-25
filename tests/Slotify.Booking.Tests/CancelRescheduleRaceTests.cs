@@ -79,7 +79,7 @@ public class CancelRescheduleRaceTests(PostgresFixture postgres)
         await using var factory = ApiFactory.Create("Development", connectionString);
         using var client = factory.CreateClient();
         var owner = await TokenAsync(client, "owner@example.com", "owner");
-        var scenario = await SeedAsync(client, owner);
+        var scenario = await SeedAsync(client, owner, 0);
         var tokenA = await TokenAsync(client, "a@example.com", "client");
         var tokenB = await TokenAsync(client, "b@example.com", "client");
 
@@ -121,7 +121,7 @@ public class CancelRescheduleRaceTests(PostgresFixture postgres)
         await using var factory = ApiFactory.Create("Development", connectionString);
         using var client = factory.CreateClient();
         var owner = await TokenAsync(client, "owner@example.com", "owner");
-        var scenario = await SeedAsync(client, owner);
+        var scenario = await SeedAsync(client, owner, 0);
         var token = await TokenAsync(client, "a@example.com", "client");
 
         for (var i = 0; i < Iterations; i++)

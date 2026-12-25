@@ -43,7 +43,7 @@ public class CancelBookingPersistenceTests(PostgresFixture postgres)
     {
         var data = new SchedulingData(
             "UTC",
-            new ServiceSnapshot(ServiceId, "Haircut", 60, 5000, "BRL", true),
+            new ServiceSnapshot(ServiceId, "Haircut", 60, 0, "BRL", true),
             [new ProfessionalSchedule(Ana, [new CatalogWorkingInterval(DayOfWeek.Monday, new TimeOnly(9, 0), new TimeOnly(17, 0))], [])]);
         await using var context = NewContext(connectionString);
         var handler = new CreateBookingHandler(

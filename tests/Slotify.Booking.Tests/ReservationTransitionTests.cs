@@ -33,10 +33,11 @@ public class ReservationTransitionTests
     }
 
     [Fact]
-    public void A_new_confirmed_booking_has_no_expiry()
+    public void A_new_free_booking_is_confirmed_and_has_no_expiry()
     {
-        var reservation = Reservation.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Start, new BookedService("Cut", 30, 100, "BRL"), ExpiresAt);
+        var reservation = Reservation.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Start, new BookedService("Cut", 30, 0, "BRL"), ExpiresAt);
 
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
         Assert.Null(reservation.ExpiresAt);
     }
 

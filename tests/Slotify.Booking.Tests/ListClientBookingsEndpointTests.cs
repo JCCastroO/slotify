@@ -40,7 +40,7 @@ public class ListClientBookingsEndpointTests(PostgresFixture postgres)
         await using var factory = await StartAsync();
         using var client = factory.CreateClient();
         var owner = await TokenAsync(client, "ana@example.com", "owner");
-        var scenario = await SeedAsync(client, owner);
+        var scenario = await SeedAsync(client, owner, 0);
         var bruno = await TokenAsync(client, "bruno@example.com", "client");
         var carla = await TokenAsync(client, "carla@example.com", "client");
         var brunoBooking = await CreateAsync(client, bruno, Url(scenario.Business), Body(scenario, StartsAt("09:00")));
@@ -67,8 +67,8 @@ public class ListClientBookingsEndpointTests(PostgresFixture postgres)
         using var client = factory.CreateClient();
         var firstOwner = await TokenAsync(client, "ana@example.com", "owner");
         var secondOwner = await TokenAsync(client, "dani@example.com", "owner");
-        var first = await SeedAsync(client, firstOwner);
-        var second = await SeedAsync(client, secondOwner);
+        var first = await SeedAsync(client, firstOwner, 0);
+        var second = await SeedAsync(client, secondOwner, 0);
         var token = await TokenAsync(client, "bruno@example.com", "client");
         var late = await CreateAsync(client, token, Url(first.Business), Body(first, StartsAt("10:00")));
         var tieA = await CreateAsync(client, token, Url(first.Business), Body(first, StartsAt("09:00")));
