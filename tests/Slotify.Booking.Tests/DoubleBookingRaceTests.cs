@@ -3,7 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Slotify.Booking.Domain;
+using Slotify.Booking.Infrastructure.Persistence;
 
 namespace Slotify.Booking.Tests;
 
@@ -27,7 +32,7 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
         }
     }
 
-    private async Task<Setup> PrepareAsync(int clients, Func<string, Task>? beforeRace = null)
+    private async Task<Setup> PrepareAsync(int clients, Func<string, Task>? beforeRace = null, bool bypassFastPath = false)
     {
         var connectionString = new NpgsqlConnectionStringBuilder(await postgres.CreateDatabaseAsync())
         {
@@ -38,6 +43,19 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
         {
             builder.UseSetting("RateLimiting:Register:PermitLimit", "10000");
             builder.UseSetting("RateLimiting:SignIn:PermitLimit", "10000");
+            if (bypassFastPath)
+            {
+                // Only for the mutation test: the fast-path overlap check is timing dependent, so skip it and let
+                // the (still real) advisory lock serialize the inserts. Nothing but the constraint can then reject.
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IReservationRepository>();
+                    services.AddScoped<IReservationRepository>(provider =>
+                        new BookingExclusionConstraintTests.NoFastPathRepository(
+                            new ReservationRepository(provider.GetRequiredService<BookingDbContext>()),
+                            keepLock: true));
+                });
+            }
         });
         var client = factory.CreateClient();
         var owner = await CreateBookingEndpointTests.TokenAsync(client, "owner@example.com", "owner");
@@ -71,8 +89,29 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
         request.Content = JsonContent.Create(CreateBookingEndpointTests.Body(scenario, startsAt));
         using var response = await client.SendAsync(request);
         var text = await response.Content.ReadAsStringAsync();
-        using var body = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
-        return (response.StatusCode, body.RootElement.TryGetProperty("id", out var id) ? id.GetGuid() : Guid.Empty);
+        return (response.StatusCode, TryReadId(text));
+    }
+
+    private static Guid TryReadId(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Guid.Empty;
+        }
+
+        try
+        {
+            using var body = JsonDocument.Parse(text);
+            return body.RootElement.ValueKind == JsonValueKind.Object
+                && body.RootElement.TryGetProperty("id", out var id)
+                && id.TryGetGuid(out var guid)
+                ? guid
+                : Guid.Empty;
+        }
+        catch (JsonException)
+        {
+            return Guid.Empty;
+        }
     }
 
     private static async Task<HttpStatusCode> BookAsync(HttpClient client, CreateBookingEndpointTests.Scenario scenario, string token, string? key = null, string? startsAt = null) =>
@@ -104,9 +143,9 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
     private static Task DropExclusionConstraintAsync(string connectionString) =>
         ScalarAsync(connectionString, "ALTER TABLE booking.bookings DROP CONSTRAINT ex_bookings_no_overlap");
 
-    private async Task<(HttpStatusCode[] Statuses, long Rows)> RunSameSlotRaceAsync(Func<string, Task>? beforeRace = null)
+    private async Task<(HttpStatusCode[] Statuses, long Rows)> RunSameSlotRaceAsync(Func<string, Task>? beforeRace = null, bool bypassFastPath = false)
     {
-        await using var setup = await PrepareAsync(Clients, beforeRace);
+        await using var setup = await PrepareAsync(Clients, beforeRace, bypassFastPath);
         var statuses = await RaceAsync(setup.Tokens.Select(token =>
             (Func<Task<HttpStatusCode>>)(() => BookAsync(setup.Client, setup.Scenario, token))));
         return (statuses, await RowsAsync(setup.ConnectionString));
@@ -128,7 +167,7 @@ public class DoubleBookingRaceTests(PostgresFixture postgres)
     [Fact]
     public async Task Without_the_exclusion_constraint_the_race_double_books_which_proves_the_race_test_works()
     {
-        var (statuses, rows) = await RunSameSlotRaceAsync(DropExclusionConstraintAsync);
+        var (statuses, rows) = await RunSameSlotRaceAsync(DropExclusionConstraintAsync, bypassFastPath: true);
 
         Assert.True(rows > 1, $"expected a double booking without the constraint, rows={rows}");
         Assert.True(statuses.Count(s => s == HttpStatusCode.Created) > 1);

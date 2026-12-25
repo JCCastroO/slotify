@@ -38,7 +38,7 @@ All rows are proposals until the approval line above is filled.
 | Q11 | Response storage | The JSON of the original 201 body, in `response_body jsonb`, written in the same transaction. A replay returns equivalent JSON (same values; `jsonb` may reorder keys and drop whitespace) with 201 and a `Location` rebuilt from the stored id, whatever happened to the booking since (section 7) |
 | Q12 | Key retention | Keys older than 24 h are deleted by a small hosted service every 15 minutes, `created_at` via `TimeProvider` (section 7). **[choice]** the 15 minutes |
 | Q13 | Lock target and mode | Cancel and reschedule lock the **booking row** with `SELECT ... FOR NO KEY UPDATE`, the mode of ADR 0014 Q3. No advisory lock for cancel and reschedule. Create takes a transaction advisory lock on the professional after the fast-path check and before the insert (amended 2026-12-25, task #166, see the amendment at the end) and is also guarded by the idempotency key row and the exclusion constraint (section 8) |
-| Q14 | Lock order | Only one explicit lock exists in any flow (the booking row), so there is no lock order to violate. The ownership read and the Catalog read happen before the transaction, never inside it (section 8) |
+| Q14 | Lock order | Create locks in this order: the idempotency key row, then the advisory lock on the professional, then the booking insert. Cancel and reschedule take only the booking row lock. Nothing takes the advisory lock after another lock, so no cycle is possible (amended 2026-12-25, task #166). The ownership read and the Catalog read happen before the transaction, never inside it (section 8) |
 | Q15 | Commit-unknown strategy | Create, cancel and reschedule all use `verifySucceeded: null`, each for a stated reason (section 9). No handler needs a verification query |
 | Q16 | Check-then-act gap **[choice]** | Accepted: the Catalog read runs **outside** the transaction delegate (once, before the first attempt). The owner can change the schedule between that read and the commit; the booking then exists for a time that is no longer offered. The spec already says schedule changes never cancel bookings (section 10) |
 | Q17 | D5 **[confirmed]** | The owner may cancel or reschedule until the booking starts. The client may do it until 2 hours before the start, with exactly 2 hours still allowed (section 9) |
@@ -652,6 +652,13 @@ closed sets, never ids, keys or names.
   lock only).
 - Trigger: the race test with 20 clients on overlapping start times hit `40P01` deadlocks. 19 of the 20
   clients got 500, because 3 retries were not enough.
-- The mutation test (race with the constraint dropped) depends on this placement. A lock taken before the fast
-  path check would make the check alone sufficient and the test could no longer show the constraint at work.
-- This replaces the text of Q13, section 5 (deadlocks) and the alternatives entry on the advisory lock.
+- The mutation test (race with the constraint dropped) no longer depends on timing. Its host replaces the
+  repository with the test-only `NoFastPathRepository` decorator, which skips the fast-path overlap check but
+  keeps the real advisory lock. Without the fast path and without the constraint, the lock serializes the
+  requests and each one inserts, so more than one row and more than one 201 always result. Without this
+  bypass, requests that arrive staggered under load were rejected by the fast path and the test was flaky.
+  Production code is unchanged.
+- Lock order (Q14): create takes the idempotency key row, then the advisory lock on the professional, then
+  inserts the booking. Cancel and reschedule take only the booking row lock. Nothing takes the advisory lock
+  after another lock held by a different flow, so no cycle is possible.
+- This replaces the text of Q13, Q14, section 5 (deadlocks) and the alternatives entry on the advisory lock.
