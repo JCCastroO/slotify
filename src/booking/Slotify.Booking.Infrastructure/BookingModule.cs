@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Slotify.Booking.Application;
 using Slotify.Booking.Domain;
 using Slotify.Booking.Infrastructure.Persistence;
+using Slotify.ServiceDefaults.Cleanup;
 
 namespace Slotify.Booking.Infrastructure;
 
@@ -14,7 +15,11 @@ public static class BookingModule
 
     public static IHostApplicationBuilder AddBookingModule(this IHostApplicationBuilder builder)
     {
+        builder.Services.AddSingleton(
+            builder.Configuration.GetSection(IdempotencyKeyCleanupOptions.SectionName).Get<IdempotencyKeyCleanupOptions>()
+            ?? new IdempotencyKeyCleanupOptions());
         builder.Services.AddBookingApplication();
+        builder.Services.AddCleanupTask<IdempotencyKeyCleanupTask>();
 
         builder.Services.AddDbContext<BookingDbContext>((services, options) =>
             options.UseBookingNpgsql(

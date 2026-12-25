@@ -11,6 +11,7 @@ internal static class ApiFactory
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
+            builder.UseSetting("Cleanup:Enabled", "false");
             builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
             if (connectionString is not null)
             {

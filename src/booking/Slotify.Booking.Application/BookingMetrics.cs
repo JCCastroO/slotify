@@ -18,6 +18,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string DeadlockRetriesName = "slotify.booking.deadlock_retries";
 
+    public const string IdempotencyKeysDeletedName = "slotify.booking.idempotency_keys_deleted";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> bookingsCreated;
@@ -32,6 +34,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     private readonly Counter<long> deadlockRetries;
 
+    private readonly Counter<long> idempotencyKeysDeleted;
+
     public BookingMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(MeterName);
@@ -39,6 +43,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             DeadlockRetriesName,
             unit: "{retry}",
             description: "Booking transaction re-runs caused by a PostgreSQL deadlock (40P01)");
+        idempotencyKeysDeleted = meter.CreateCounter<long>(
+            IdempotencyKeysDeletedName,
+            unit: "{key}",
+            description: "Expired idempotency keys deleted by the cleanup job");
         bookingsCreated = meter.CreateCounter<long>(
             BookingsCreatedName,
             unit: "{booking}",
@@ -60,6 +68,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             unit: "{list}",
             description: "Owner business booking list reads by outcome");
     }
+
+    public void IdempotencyKeysRemoved(long count) => idempotencyKeysDeleted.Add(count);
 
     public void DeadlockRetried() => deadlockRetries.Add(1);
 
