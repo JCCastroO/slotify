@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using Slotify.Booking.Domain;
 
 namespace Slotify.Booking.Application;
 
@@ -9,6 +10,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     public const string BookingsCreatedName = "slotify.booking.bookings_created";
 
     public const string SlotSearchesName = "slotify.booking.slot_searches";
+
+    public const string BookingsCancelledName = "slotify.booking.bookings_cancelled";
 
     public const string BookingsReadName = "slotify.booking.bookings_read";
 
@@ -22,7 +25,11 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string OutcomeTag = "outcome";
 
+    public const string ActorTag = "actor";
+
     private readonly Counter<long> bookingsCreated;
+
+    private readonly Counter<long> bookingsCancelled;
 
     private readonly Counter<long> slotSearches;
 
@@ -51,6 +58,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             BookingsCreatedName,
             unit: "{booking}",
             description: "Booking creation attempts by outcome");
+        bookingsCancelled = meter.CreateCounter<long>(
+            BookingsCancelledName,
+            unit: "{booking}",
+            description: "Booking cancellation attempts by outcome and actor");
         slotSearches = meter.CreateCounter<long>(
             SlotSearchesName,
             unit: "{search}",
@@ -84,6 +95,28 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public void BookingCreated(string outcome) =>
         bookingsCreated.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+
+    public void BookingCancelled(string outcome, BookingActor? actor)
+    {
+        if (actor is null)
+        {
+            bookingsCancelled.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+            return;
+        }
+
+        bookingsCancelled.Add(
+            1,
+            new KeyValuePair<string, object?>(OutcomeTag, outcome),
+            new KeyValuePair<string, object?>(ActorTag, ActorName(actor.Value)));
+    }
+
+    private static string ActorName(BookingActor actor) =>
+        actor switch
+        {
+            BookingActor.Owner => "owner",
+            BookingActor.Client => "client",
+            _ => throw new ArgumentOutOfRangeException(nameof(actor), actor, "Unknown booking actor."),
+        };
 
     public void SlotSearched(SlotSearchOutcome outcome) =>
         slotSearches.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch

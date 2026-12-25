@@ -14,11 +14,12 @@ public class BookingMetricsTests
         var builder = Host.CreateApplicationBuilder();
         builder.AddBookingModule();
         using var host = builder.Build();
+        var meterFactory = host.Services.GetRequiredService<IMeterFactory>();
         var measurements = new List<(string Instrument, long Value, string? Outcome)>();
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, meterListener) =>
         {
-            if (instrument.Meter.Name == "Slotify.Booking")
+            if (ReferenceEquals(instrument.Meter.Scope, meterFactory))
             {
                 meterListener.EnableMeasurementEvents(instrument);
             }
