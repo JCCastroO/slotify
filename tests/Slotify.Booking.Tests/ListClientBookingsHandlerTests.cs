@@ -131,6 +131,9 @@ public class ListClientBookingsHandlerTests
             return Task.FromResult<IReadOnlyList<Reservation>>(Result);
         }
 
+        public Task<IReadOnlyList<Reservation>> ListByBusinessAsync(Guid businessId, Guid? professionalId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();

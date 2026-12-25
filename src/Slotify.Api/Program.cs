@@ -81,6 +81,7 @@ app.MapBookingListSlots();
 app.MapBookingCreate();
 app.MapBookingGet();
 app.MapBookingList();
+app.MapBookingListBusiness();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();

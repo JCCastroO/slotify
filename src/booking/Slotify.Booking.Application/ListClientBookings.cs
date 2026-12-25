@@ -17,19 +17,9 @@ internal sealed class ListClientBookingsHandler(
 
     public async Task<Result<IReadOnlyList<BookingDetails>>> Handle(ListClientBookings request, CancellationToken cancellationToken)
     {
-        if (!OffsetTimestamp.TryParse(request.From, out var from) || !OffsetTimestamp.TryParse(request.To, out var to))
+        if (BookingRange.Validate(request.From, request.To, MaxRange, out var from, out var to) is { } invalid)
         {
-            return Fail("invalid_range", BookingErrors.InvalidRange);
-        }
-
-        if (to <= from)
-        {
-            return Fail("invalid_range", BookingErrors.RangeNotAscending);
-        }
-
-        if (to - from > MaxRange)
-        {
-            return Fail("range_too_long", BookingErrors.RangeTooLong);
+            return Fail(invalid);
         }
 
         var found = await reservations.ListByClientAsync(request.ClientId, from, to, cancellationToken);
@@ -38,9 +28,9 @@ internal sealed class ListClientBookingsHandler(
         return Result.Success<IReadOnlyList<BookingDetails>>([.. found.Select(BookingDetails.From)]);
     }
 
-    private Result<IReadOnlyList<BookingDetails>> Fail(string outcome, BookingException error)
+    private Result<IReadOnlyList<BookingDetails>> Fail(BookingException error)
     {
-        metrics.BookingsListed(outcome);
+        metrics.BookingsListed(BookingRange.Outcome(error));
         logger.LogInformation("Booking list rejected: {ErrorCode}", error.Code);
         return Result.Error<IReadOnlyList<BookingDetails>>(error);
     }
