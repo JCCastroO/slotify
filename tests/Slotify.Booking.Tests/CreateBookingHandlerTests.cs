@@ -29,7 +29,7 @@ public class CreateBookingHandlerTests
     public CreateBookingHandlerTests()
     {
         counter = new MetricCollector<long>(meterFactory, BookingMetrics.MeterName, BookingMetrics.BookingsCreatedName);
-        transactions = new FakeTransactions(reservations);
+        transactions = new FakeTransactions();
         contract.Result = SchedulingReadResult.Found(Data());
     }
 
@@ -41,7 +41,7 @@ public class CreateBookingHandlerTests
 
     private static DateTimeOffset At(int hour, int minute = 0) => new(2030, 5, 6, hour, minute, 0, TimeSpan.Zero);
 
-    private Task<Result<CreatedBooking>> Book(string? startsAt = "2030-05-06T10:00:00Z", Guid? clientId = null, Guid? professionalId = null) =>
+    private Task<Result<CreatedBooking>> Book(string? startsAt = "2030-05-06T10:00:00Z", Guid? clientId = null, Guid? professionalId = null, string? key = "key-1") =>
         new CreateBookingHandler(
             contract,
             reservations,
@@ -51,7 +51,7 @@ public class CreateBookingHandlerTests
             clock,
             new BookingMetrics(meterFactory),
             NullLogger<CreateBookingHandler>.Instance)
-            .Handle(new CreateBooking(BusinessId, clientId ?? ClientId, ServiceId, professionalId ?? Ana, startsAt), default);
+            .Handle(new CreateBooking(BusinessId, clientId ?? ClientId, ServiceId, professionalId ?? Ana, startsAt, key), default);
 
     private void AssertCounted(string outcome)
     {
@@ -280,19 +280,45 @@ public class CreateBookingHandlerTests
     }
 
     [Fact]
-    public async Task The_work_runs_inside_the_transaction_with_a_verification_by_id_and_the_catalog_is_not_read_again_on_retry()
+    public async Task The_work_runs_once_inside_the_transaction_and_the_idempotency_key_is_saved_with_the_response()
     {
-        transactions.RunTwice = true;
-
         var result = await Book();
 
         Assert.True(result.TryGetValue(out var created));
         Assert.Equal(1, contract.Calls);
         Assert.Equal(1, transactions.Executions);
-        Assert.True(transactions.HasVerification);
+        Assert.False(transactions.HasVerification);
         Assert.Single(reservations.Stored);
-        Assert.True(await transactions.Verify(created));
-        Assert.False(await transactions.Verify(created with { Id = Guid.NewGuid() }));
+        Assert.Equal(created, idempotencyKeys.Responses["key-1"]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("has space")]
+    [InlineData("tab\tkey")]
+    [InlineData("caf\u00e9")]
+    [InlineData("\u007f")]
+    public async Task An_invalid_or_missing_key_is_a_validation_error_and_nothing_else_runs(string? key)
+    {
+        var result = await Book(key: key);
+
+        Assert.Equal("booking.validation.idempotency_key_required", Error(result).Code);
+        Assert.Equal(0, contract.Calls);
+        Assert.Equal(0, transactions.Executions);
+        AssertCounted("idempotency_key_required");
+    }
+
+    [Fact]
+    public async Task A_key_of_100_visible_ascii_characters_is_accepted_and_101_is_rejected()
+    {
+        Assert.True((await Book(key: new string('~', 100))).IsSuccess);
+        counter.Clear();
+
+        var result = await Book(key: new string('~', 101));
+
+        Assert.Equal("booking.validation.idempotency_key_required", Error(result).Code);
+        AssertCounted("idempotency_key_required");
     }
 
     [Fact]
@@ -387,43 +413,41 @@ public class CreateBookingHandlerTests
 
     private sealed class FakeIdempotencyKeys : IIdempotencyKeys
     {
+        private readonly Dictionary<string, byte[]> hashes = [];
+
+        public Dictionary<string, CreatedBooking> Responses { get; } = [];
+
         public Task<bool> TryInsertAsync(Guid clientId, string key, byte[] requestHash, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(hashes.TryAdd(key, requestHash));
 
         public Task<IdempotencyEntry?> GetAsync(Guid clientId, string key, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult<IdempotencyEntry?>(hashes.TryGetValue(key, out var hash)
+                ? new IdempotencyEntry(hash, Responses.GetValueOrDefault(key))
+                : null);
 
-        public Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken)
+        {
+            Responses[key] = response;
+            return Task.CompletedTask;
+        }
     }
 
-    private sealed class FakeTransactions(FakeReservations reservations) : IBookingTransactions
+    private sealed class FakeTransactions : IBookingTransactions
     {
-        private Func<object, CancellationToken, Task<bool>>? verify;
-
-        public bool RunTwice { get; set; }
+        private bool verifies;
 
         public int Executions { get; private set; }
 
-        public bool HasVerification => verify is not null;
+        public bool HasVerification => verifies;
 
-        public Task<bool> Verify(object value) => verify!(value, default);
-
-        public async Task<Result<T>> ExecuteAsync<T>(
+        public Task<Result<T>> ExecuteAsync<T>(
             Func<CancellationToken, Task<Result<T>>> work,
             Func<T, CancellationToken, Task<bool>>? verifySucceeded,
             CancellationToken cancellationToken)
         {
             Executions++;
-            verify = verifySucceeded is null ? null : (value, ct) => verifySucceeded((T)value, ct);
-            var first = await work(cancellationToken);
-            if (!RunTwice)
-            {
-                return first;
-            }
-
-            reservations.Stored.Clear();
-            return await work(cancellationToken);
+            verifies = verifySucceeded is not null;
+            return work(cancellationToken);
         }
     }
 }

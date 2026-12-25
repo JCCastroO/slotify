@@ -32,6 +32,7 @@ builder.Services.AddSwaggerGen(options =>
     options.AddBearerSecurity();
     options.AddWorkingHoursExamples();
     options.AddSlotsExamples();
+    options.AddIdempotencyKeyHeader();
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();

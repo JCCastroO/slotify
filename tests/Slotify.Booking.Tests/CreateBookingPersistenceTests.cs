@@ -54,7 +54,7 @@ public class CreateBookingPersistenceTests(PostgresFixture postgres)
             new FixedClock(Now),
             metrics,
             NullLogger<CreateBookingHandler>.Instance);
-        return await handler.Handle(new CreateBooking(BusinessId, ClientId, ServiceId, Ana, startsAt), default);
+        return await handler.Handle(new CreateBooking(BusinessId, ClientId, ServiceId, Ana, startsAt, "key-" + startsAt), default);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ using Slotify.Catalog.Contracts;
 
 namespace Slotify.Booking.Application;
 
-public sealed record CreateBooking(Guid BusinessId, Guid ClientId, Guid ServiceId, Guid ProfessionalId, string? StartsAt, string? IdempotencyKey = null)
+public sealed record CreateBooking(Guid BusinessId, Guid ClientId, Guid ServiceId, Guid ProfessionalId, string? StartsAt, string? IdempotencyKey)
     : IRequest<Result<CreatedBooking>>;
 
 public sealed record CreatedBooking(
@@ -37,6 +37,12 @@ internal sealed class CreateBookingHandler(
 
     public async Task<Result<CreatedBooking>> Handle(CreateBooking request, CancellationToken cancellationToken)
     {
+        if (!IdempotencyKeyFormat.IsValid(request.IdempotencyKey))
+        {
+            return Fail("idempotency_key_required", BookingErrors.IdempotencyKeyRequired);
+        }
+
+        var idempotencyKey = request.IdempotencyKey!;
         if (request.BusinessId == Guid.Empty || request.ServiceId == Guid.Empty
             || request.ProfessionalId == Guid.Empty || request.ClientId == Guid.Empty)
         {
@@ -103,30 +109,25 @@ internal sealed class CreateBookingHandler(
         var created = ToCreated(reservation);
         var constraintRejected = false;
         var replayed = false;
-        var requestHash = request.IdempotencyKey is null
-            ? null
-            : IdempotencyRequestHash.Compute(request.BusinessId, request.ServiceId, request.ProfessionalId, startsAtUtc);
+        var requestHash = IdempotencyRequestHash.Compute(request.BusinessId, request.ServiceId, request.ProfessionalId, startsAtUtc);
 
         var result = await transactions.ExecuteAsync(
             async ct =>
             {
                 constraintRejected = false;
                 replayed = false;
-                if (requestHash is not null)
+                if (!await idempotencyKeys.TryInsertAsync(request.ClientId, idempotencyKey, requestHash, ct))
                 {
-                    if (!await idempotencyKeys.TryInsertAsync(request.ClientId, request.IdempotencyKey!, requestHash, ct))
+                    var entry = await idempotencyKeys.GetAsync(request.ClientId, idempotencyKey, ct)
+                        ?? throw new InvalidOperationException("The idempotency key disappeared after a conflicting insert.");
+                    if (!entry.RequestHash.AsSpan().SequenceEqual(requestHash))
                     {
-                        var entry = await idempotencyKeys.GetAsync(request.ClientId, request.IdempotencyKey!, ct)
-                            ?? throw new InvalidOperationException("The idempotency key disappeared after a conflicting insert.");
-                        if (!entry.RequestHash.AsSpan().SequenceEqual(requestHash))
-                        {
-                            return Result.Error<CreatedBooking>(BookingErrors.IdempotencyKeyReused);
-                        }
-
-                        replayed = true;
-                        return Result.Success(entry.Response
-                            ?? throw new InvalidOperationException("A committed idempotency key has no saved response."));
+                        return Result.Error<CreatedBooking>(BookingErrors.IdempotencyKeyReused);
                     }
+
+                    replayed = true;
+                    return Result.Success(entry.Response
+                        ?? throw new InvalidOperationException("A committed idempotency key has no saved response."));
                 }
 
                 if (await reservations.HasActiveOverlapAsync(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt, ct))
@@ -142,16 +143,10 @@ internal sealed class CreateBookingHandler(
                     return Result.Error<CreatedBooking>(saved.Exception!);
                 }
 
-                if (requestHash is not null)
-                {
-                    await idempotencyKeys.SaveResponseAsync(request.ClientId, request.IdempotencyKey!, created, ct);
-                }
-
+                await idempotencyKeys.SaveResponseAsync(request.ClientId, idempotencyKey, created, ct);
                 return Result.Success(created);
             },
-            requestHash is null
-                ? async (booking, ct) => await reservations.GetByIdAsync(booking.Id, ct) is not null
-                : null,
+            null,
             cancellationToken);
 
         if (replayed && result.TryGetValue(out var replay))
