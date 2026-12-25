@@ -59,6 +59,9 @@ public static class BookingErrors
     public static BookingException SlotTaken { get; } =
         new("booking.conflict.slot_taken", "The requested time slot is already booked.");
 
+    public static BookingException IdempotencyKeyReused { get; } =
+        new("booking.conflict.idempotency_key_reused", "The idempotency key was already used with a different request.");
+
     public static BookingException SlotNotOffered { get; } =
         new("booking.business.slot_not_offered", "The requested time is not offered.");
 

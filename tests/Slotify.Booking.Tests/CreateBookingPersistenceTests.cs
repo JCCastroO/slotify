@@ -49,6 +49,7 @@ public class CreateBookingPersistenceTests(PostgresFixture postgres)
             contract,
             new ReservationRepository(context),
             context,
+            new IdempotencyKeys(context),
             context,
             new FixedClock(Now),
             metrics,

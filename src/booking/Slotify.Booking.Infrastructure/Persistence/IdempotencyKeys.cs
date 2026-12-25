@@ -42,13 +42,17 @@ internal sealed class IdempotencyKeys(BookingDbContext context) : IIdempotencyKe
     public async Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken)
     {
         var body = JsonSerializer.Serialize(response, Json);
-        await context.Database.ExecuteSqlAsync(
+        var updated = await context.Database.ExecuteSqlAsync(
             $"""
             UPDATE booking.idempotency_keys
             SET response_body = {body}::jsonb
             WHERE client_id = {clientId} AND key = {key}
             """,
             cancellationToken);
+        if (updated != 1)
+        {
+            throw new InvalidOperationException("The idempotency key row to save the response on was not found.");
+        }
     }
 
     private sealed record StoredEntry(byte[] RequestHash, string? ResponseBody);

@@ -27,7 +27,7 @@ internal static class BookingCreateEndpoint
                     throw new BadHttpRequestException("The business id is not a valid GUID.", StatusCodes.Status400BadRequest);
                 }
 
-                var command = new CreateBooking(parsedBusinessId, clientId, request?.ServiceId ?? Guid.Empty, request?.ProfessionalId ?? Guid.Empty, request?.StartsAt);
+                var command = new CreateBooking(parsedBusinessId, clientId, request?.ServiceId ?? Guid.Empty, request?.ProfessionalId ?? Guid.Empty, request?.StartsAt, http.Request.Headers.TryGetValue("Idempotency-Key", out var idempotencyKey) ? idempotencyKey.ToString() : null);
                 return (await sender.Send(command, cancellationToken))
                     .ToHttpResult(http, booking => TypedResults.Created(
                         $"/v1/booking/bookings/{booking.Id}",
