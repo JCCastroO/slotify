@@ -6,7 +6,7 @@ using Slotify.Catalog.Contracts;
 
 namespace Slotify.Booking.Application;
 
-public sealed record CreateBooking(Guid BusinessId, Guid ClientId, Guid ServiceId, Guid ProfessionalId, string? StartsAt)
+public sealed record CreateBooking(Guid BusinessId, Guid ClientId, Guid ServiceId, Guid ProfessionalId, string? StartsAt, string? IdempotencyKey = null)
     : IRequest<Result<CreatedBooking>>;
 
 public sealed record CreatedBooking(
@@ -27,6 +27,7 @@ internal sealed class CreateBookingHandler(
     ISchedulingReadContract scheduling,
     IReservationRepository reservations,
     IBookingTransactions transactions,
+    IIdempotencyKeys idempotencyKeys,
     IBookingUnitOfWork unitOfWork,
     TimeProvider time,
     BookingMetrics metrics,
@@ -101,10 +102,33 @@ internal sealed class CreateBookingHandler(
             now);
         var created = ToCreated(reservation);
         var constraintRejected = false;
+        var replayed = false;
+        var requestHash = request.IdempotencyKey is null
+            ? null
+            : IdempotencyRequestHash.Compute(request.BusinessId, request.ServiceId, request.ProfessionalId, startsAtUtc);
 
         var result = await transactions.ExecuteAsync(
             async ct =>
             {
+                constraintRejected = false;
+                replayed = false;
+                if (requestHash is not null)
+                {
+                    if (!await idempotencyKeys.TryInsertAsync(request.ClientId, request.IdempotencyKey!, requestHash, ct))
+                    {
+                        var entry = await idempotencyKeys.GetAsync(request.ClientId, request.IdempotencyKey!, ct)
+                            ?? throw new InvalidOperationException("The idempotency key disappeared after a conflicting insert.");
+                        if (!entry.RequestHash.AsSpan().SequenceEqual(requestHash))
+                        {
+                            return Result.Error<CreatedBooking>(BookingErrors.IdempotencyKeyReused);
+                        }
+
+                        replayed = true;
+                        return Result.Success(entry.Response
+                            ?? throw new InvalidOperationException("A committed idempotency key has no saved response."));
+                    }
+                }
+
                 if (await reservations.HasActiveOverlapAsync(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt, ct))
                 {
                     return Result.Error<CreatedBooking>(BookingErrors.SlotTaken);
@@ -113,12 +137,29 @@ internal sealed class CreateBookingHandler(
                 reservations.Add(reservation);
                 var saved = await unitOfWork.SaveChangesAsync(ct);
                 constraintRejected = !saved.IsSuccess;
-                return saved.IsSuccess
-                    ? Result.Success(created)
-                    : Result.Error<CreatedBooking>(saved.Exception!);
+                if (!saved.IsSuccess)
+                {
+                    return Result.Error<CreatedBooking>(saved.Exception!);
+                }
+
+                if (requestHash is not null)
+                {
+                    await idempotencyKeys.SaveResponseAsync(request.ClientId, request.IdempotencyKey!, created, ct);
+                }
+
+                return Result.Success(created);
             },
-            async (booking, ct) => await reservations.GetByIdAsync(booking.Id, ct) is not null,
+            requestHash is null
+                ? async (booking, ct) => await reservations.GetByIdAsync(booking.Id, ct) is not null
+                : null,
             cancellationToken);
+
+        if (replayed && result.TryGetValue(out var replay))
+        {
+            metrics.BookingCreated("idempotent_replay");
+            logger.LogInformation("Booking {BookingId} replayed from an idempotency key", replay.Id);
+            return result;
+        }
 
         if (!result.IsSuccess)
         {

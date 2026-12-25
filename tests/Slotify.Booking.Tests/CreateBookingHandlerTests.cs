@@ -23,6 +23,7 @@ public class CreateBookingHandlerTests
     private readonly FakeContract contract = new();
     private readonly FakeReservations reservations = new();
     private readonly FakeTransactions transactions;
+    private readonly FakeIdempotencyKeys idempotencyKeys = new();
     private readonly TestClock clock = new(Now);
 
     public CreateBookingHandlerTests()
@@ -45,6 +46,7 @@ public class CreateBookingHandlerTests
             contract,
             reservations,
             transactions,
+            idempotencyKeys,
             reservations,
             clock,
             new BookingMetrics(meterFactory),
@@ -381,6 +383,18 @@ public class CreateBookingHandlerTests
             DateTimeOffset from,
             DateTimeOffset to,
             CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeIdempotencyKeys : IIdempotencyKeys
+    {
+        public Task<bool> TryInsertAsync(Guid clientId, string key, byte[] requestHash, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IdempotencyEntry?> GetAsync(Guid clientId, string key, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task SaveResponseAsync(Guid clientId, string key, CreatedBooking response, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeTransactions(FakeReservations reservations) : IBookingTransactions
