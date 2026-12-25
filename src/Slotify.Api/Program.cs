@@ -80,6 +80,7 @@ app.MapBookingPing();
 app.MapBookingListSlots();
 app.MapBookingCreate();
 app.MapBookingGet();
+app.MapBookingList();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();

@@ -6,6 +6,12 @@ public interface IReservationRepository
 
     Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Reservation>> ListByClientAsync(
+        Guid clientId,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken);
+
     Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
     Task<bool> HasActiveOverlapAsync(
