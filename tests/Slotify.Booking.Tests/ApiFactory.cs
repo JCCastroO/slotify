@@ -5,7 +5,7 @@ namespace Slotify.Booking.Tests;
 
 internal static class ApiFactory
 {
-    private const string TestSigningKey = "test-only-signing-key-not-for-production-0123456789";
+    internal const string TestSigningKey = "test-only-signing-key-not-for-production-0123456789";
 
     public static WebApplicationFactory<Program> Create(string environment, string? connectionString = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

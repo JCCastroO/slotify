@@ -78,6 +78,7 @@ app.UseRequestBodyLimit();
 
 app.MapBookingPing();
 app.MapBookingListSlots();
+app.MapBookingCreate();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
