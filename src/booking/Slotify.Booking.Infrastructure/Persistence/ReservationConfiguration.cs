@@ -12,6 +12,8 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
 
     public const string CurrencyCheck = "ck_bookings_currency";
 
+    public const string CancellationCheck = "ck_bookings_cancellation";
+
     public const string ProfessionalStartsAtIndex = "ix_bookings_professional_id_starts_at";
 
     public const string ClientStartsAtIndex = "ix_bookings_client_id_starts_at";
@@ -30,6 +32,9 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
             table.HasCheckConstraint(PeriodCheck, "ends_at > starts_at");
             table.HasCheckConstraint(StatusCheck, $"status IN ({statusList})");
             table.HasCheckConstraint(CurrencyCheck, $"currency = '{BrazilianReal}'");
+            table.HasCheckConstraint(
+                CancellationCheck,
+                $"(status = '{ToText(ReservationStatus.Cancelled)}') = (cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL))");
         });
         reservation.HasKey(entity => entity.Id).HasName("pk_bookings");
         reservation.Property(entity => entity.Id).HasColumnName("id").ValueGeneratedNever();
@@ -50,8 +55,8 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
             .HasConversion(status => ToText(status), text => FromText(text));
         reservation.Property(entity => entity.Version).HasColumnName("version").IsRequired().IsConcurrencyToken();
         reservation.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
-        reservation.Ignore(entity => entity.CancelledAt);
-        reservation.Ignore(entity => entity.CancelledBy);
+        reservation.Property(entity => entity.CancelledAt).HasColumnName("cancelled_at").HasColumnType("timestamptz");
+        reservation.Property(entity => entity.CancelledBy).HasColumnName("cancelled_by").HasColumnType("uuid");
         reservation.HasIndex(entity => new { entity.ProfessionalId, entity.StartsAt }).HasDatabaseName(ProfessionalStartsAtIndex);
         reservation.HasIndex(entity => new { entity.ClientId, entity.StartsAt }).HasDatabaseName(ClientStartsAtIndex);
         reservation.HasIndex(entity => new { entity.BusinessId, entity.StartsAt }).HasDatabaseName(BusinessStartsAtIndex);
