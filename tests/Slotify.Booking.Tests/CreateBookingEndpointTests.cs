@@ -45,6 +45,11 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
     internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, string? token, object? body = null)
     {
         using var request = new HttpRequestMessage(method, url);
+        if (method == HttpMethod.Post && url.EndsWith("/bookings", StringComparison.Ordinal))
+        {
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        }
+
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);
@@ -191,6 +196,59 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("booking.validation.invalid_starts_at", await CodeAsync(response));
+    }
+
+    public static TheoryData<string, string[]> InvalidKeys => new()
+    {
+        { "missing", [] },
+        { "empty", [""] },
+        { "101 characters", [new string('a', 101)] },
+        { "space", ["has space"] },
+        { "control character", ["tab\tkey"] },
+        { "non-ASCII", ["caf\u00e9"] },
+        { "two headers", ["first", "second"] },
+        { "comma joined", ["first,second", "third"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidKeys))]
+    public async Task An_invalid_idempotency_key_returns_400_idempotency_key_required(string description, string[] keys)
+    {
+        Assert.NotEmpty(description);
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var owner = await TokenAsync(client, "ana@example.com", "owner");
+        var scenario = await SeedAsync(client, owner);
+        var token = await TokenAsync(client, "bruno@example.com", "client");
+        using var request = new HttpRequestMessage(HttpMethod.Post, Url(scenario.Business)) { Content = JsonContent.Create(Body(scenario)) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        foreach (var key in keys)
+        {
+            request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+        }
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("booking.validation.idempotency_key_required", await CodeAsync(response));
+    }
+
+    [Fact]
+    public async Task A_key_of_100_visible_ascii_characters_is_accepted()
+    {
+        await using var factory = await StartAsync();
+        using var client = factory.CreateClient();
+        var owner = await TokenAsync(client, "ana@example.com", "owner");
+        var scenario = await SeedAsync(client, owner);
+        var token = await TokenAsync(client, "bruno@example.com", "client");
+        using var request = new HttpRequestMessage(HttpMethod.Post, Url(scenario.Business)) { Content = JsonContent.Create(Body(scenario)) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Add("Idempotency-Key", new string('~', 100));
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     [Fact]
@@ -346,8 +404,13 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
 
         Assert.Equal(["Bearer"], operation.GetProperty("security").EnumerateArray().SelectMany(r => r.EnumerateObject()).Select(p => p.Name));
         Assert.True(operation.TryGetProperty("requestBody", out _));
+        var header = operation.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Idempotency-Key");
+        Assert.Equal("header", header.GetProperty("in").GetString());
+        Assert.True(header.GetProperty("required").GetBoolean());
+        Assert.Equal(1, header.GetProperty("schema").GetProperty("minLength").GetInt32());
+        Assert.Equal(100, header.GetProperty("schema").GetProperty("maxLength").GetInt32());
         var description = operation.GetProperty("description").GetString();
-        foreach (var code in new[] { "booking.validation.invalid_starts_at", "booking.validation.invalid_request", "booking.not_found.business", "booking.not_found.service", "booking.not_found.professional", "booking.conflict.item_inactive", "booking.conflict.slot_taken", "booking.business.slot_not_offered", "booking.business.service_not_offered", "booking.business.unknown_time_zone" })
+        foreach (var code in new[] { "booking.validation.idempotency_key_required", "booking.conflict.idempotency_key_reused", "booking.validation.invalid_starts_at", "booking.validation.invalid_request", "booking.not_found.business", "booking.not_found.service", "booking.not_found.professional", "booking.conflict.item_inactive", "booking.conflict.slot_taken", "booking.business.slot_not_offered", "booking.business.service_not_offered", "booking.business.unknown_time_zone" })
         {
             Assert.Contains(code, description);
         }

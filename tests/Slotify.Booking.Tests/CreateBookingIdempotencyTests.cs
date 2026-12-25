@@ -188,12 +188,14 @@ public class CreateBookingIdempotencyTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Without_a_key_no_idempotency_row_is_written()
+    public async Task Without_a_key_nothing_is_written()
     {
         var connectionString = await MigratedAsync();
 
-        Assert.True((await Book(connectionString, Guid.NewGuid(), null)).IsSuccess);
+        var result = await Book(connectionString, Guid.NewGuid(), null);
 
+        Assert.Equal("booking.validation.idempotency_key_required", Assert.IsType<BookingException>(result.Exception).Code);
+        Assert.Equal(0L, await Count(connectionString, "SELECT count(*) FROM booking.bookings"));
         Assert.Equal(0L, await Count(connectionString, "SELECT count(*) FROM booking.idempotency_keys"));
     }
 

@@ -62,6 +62,11 @@ public static class BookingErrors
     public static BookingException IdempotencyKeyReused { get; } =
         new("booking.conflict.idempotency_key_reused", "The idempotency key was already used with a different request.");
 
+    public static BookingException IdempotencyKeyRequired { get; } = new(
+        "booking.validation.idempotency_key_required",
+        "The Idempotency-Key header is required and not valid.",
+        new Dictionary<string, string[]> { ["Idempotency-Key"] = ["Send exactly one Idempotency-Key header of 1 to 100 visible ASCII characters (0x21 to 0x7E)."] });
+
     public static BookingException SlotNotOffered { get; } =
         new("booking.business.slot_not_offered", "The requested time is not offered.");
 
