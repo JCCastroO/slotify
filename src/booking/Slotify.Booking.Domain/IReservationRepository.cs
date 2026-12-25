@@ -27,6 +27,8 @@ public interface IReservationRepository
         DateTimeOffset end,
         CancellationToken cancellationToken);
 
+    Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,

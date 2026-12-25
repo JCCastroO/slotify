@@ -207,7 +207,7 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
         }
     }
 
-    private sealed class NoFastPathRepository(IReservationRepository inner) : IReservationRepository
+    internal sealed class NoFastPathRepository(IReservationRepository inner, bool keepLock = false) : IReservationRepository
     {
         public void Add(Reservation reservation) => inner.Add(reservation);
 
@@ -225,6 +225,9 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
 
         public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
             Task.FromResult(false);
+
+        public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
+            keepLock ? inner.LockProfessionalAsync(professionalId, cancellationToken) : Task.CompletedTask;
 
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(IReadOnlyCollection<Guid> professionalIds, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
             inner.ListBusyPeriodsAsync(professionalIds, from, to, cancellationToken);

@@ -332,6 +332,24 @@ public class CreateBookingHandlerTests
         AssertCounted("constraint_rejected");
     }
 
+    [Fact]
+    public async Task The_professional_is_locked_once_before_the_insert()
+    {
+        await Book();
+
+        Assert.Equal([$"lock:{Ana}", "add", "save"], reservations.Calls);
+    }
+
+    [Fact]
+    public async Task A_fast_path_conflict_never_takes_the_lock_or_inserts()
+    {
+        reservations.Stored.Add(Existing(At(10), At(11)));
+
+        await Book();
+
+        Assert.Empty(reservations.Calls);
+    }
+
     private static Reservation Existing(DateTimeOffset start, DateTimeOffset end, Guid? professionalId = null) =>
         Reservation.Create(
             BusinessId,
@@ -373,10 +391,17 @@ public class CreateBookingHandlerTests
 
         private readonly List<Reservation> pending = [];
 
-        public void Add(Reservation reservation) => pending.Add(reservation);
+        public List<string> Calls { get; } = [];
+
+        public void Add(Reservation reservation)
+        {
+            Calls.Add("add");
+            pending.Add(reservation);
+        }
 
         public Task<Result> SaveChangesAsync(CancellationToken cancellationToken)
         {
+            Calls.Add("save");
             if (SaveResult.IsSuccess)
             {
                 Stored.AddRange(pending);
@@ -403,6 +428,12 @@ public class CreateBookingHandlerTests
                 && ReservationStatuses.Active.Contains(reservation.Status)
                 && reservation.StartsAt < end
                 && reservation.EndsAt > start));
+
+        public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken)
+        {
+            Calls.Add($"lock:{professionalId}");
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
