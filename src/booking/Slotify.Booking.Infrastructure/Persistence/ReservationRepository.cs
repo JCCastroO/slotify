@@ -57,6 +57,7 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
         Guid professionalId,
         DateTimeOffset start,
         DateTimeOffset end,
+        Guid? excludingBookingId,
         CancellationToken cancellationToken)
     {
         var active = ReservationStatuses.Active.ToArray();
@@ -66,6 +67,7 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
             .AsNoTracking()
             .AnyAsync(
                 reservation => reservation.ProfessionalId == professionalId
+                    && reservation.Id != excludingBookingId
                     && reservation.StartsAt < endUtc
                     && reservation.EndsAt > startUtc
                     && active.Contains(reservation.Status),

@@ -25,6 +25,7 @@ public interface IReservationRepository
         Guid professionalId,
         DateTimeOffset start,
         DateTimeOffset end,
+        Guid? excludingBookingId,
         CancellationToken cancellationToken);
 
     Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken);

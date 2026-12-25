@@ -253,7 +253,7 @@ public class CancelBookingHandlerTests
         public Task<IReadOnlyList<Reservation>> ListByClientAsync(Guid clientId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+        public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) => throw new NotSupportedException();

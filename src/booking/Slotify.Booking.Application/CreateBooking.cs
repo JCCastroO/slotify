@@ -130,7 +130,7 @@ internal sealed class CreateBookingHandler(
                         ?? throw new InvalidOperationException("A committed idempotency key has no saved response."));
                 }
 
-                if (await reservations.HasActiveOverlapAsync(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt, ct))
+                if (await reservations.HasActiveOverlapAsync(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt, null, ct))
                 {
                     return Result.Error<CreatedBooking>(BookingErrors.SlotTaken);
                 }
