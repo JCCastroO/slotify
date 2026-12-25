@@ -15,6 +15,12 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
 
     public const string BookingsRescheduledName = "slotify.booking.bookings_rescheduled";
 
+    public const string BookingTransitionsName = "slotify.booking.booking_transitions";
+
+    public const string FromTag = "from";
+
+    public const string ToTag = "to";
+
     public const string BookingsReadName = "slotify.booking.bookings_read";
 
     public const string BookingListsName = "slotify.booking.booking_lists";
@@ -36,6 +42,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     private readonly Counter<long> bookingsRescheduled;
 
     private readonly Counter<long> slotSearches;
+
+    private readonly Counter<long> bookingTransitions;
 
     private readonly Counter<long> bookingsRead;
 
@@ -74,6 +82,10 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             SlotSearchesName,
             unit: "{search}",
             description: "Available slot searches by outcome");
+        bookingTransitions = meter.CreateCounter<long>(
+            BookingTransitionsName,
+            unit: "{transition}",
+            description: "Booking status changes by previous and new status");
         bookingsRead = meter.CreateCounter<long>(
             BookingsReadName,
             unit: "{read}",
@@ -91,6 +103,12 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
     public void IdempotencyKeysRemoved(long count) => idempotencyKeysDeleted.Add(count);
 
     public void DeadlockRetried() => deadlockRetries.Add(1);
+
+    public void BookingTransitioned(ReservationStatus from, ReservationStatus to) =>
+        bookingTransitions.Add(
+            1,
+            new KeyValuePair<string, object?>(FromTag, StatusName(from)),
+            new KeyValuePair<string, object?>(ToTag, StatusName(to)));
 
     public void BookingRead(string outcome) =>
         bookingsRead.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
@@ -131,6 +149,8 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
             new KeyValuePair<string, object?>(OutcomeTag, outcome),
             new KeyValuePair<string, object?>(ActorTag, ActorName(actor.Value)));
     }
+
+    private static string StatusName(ReservationStatus status) => status.ToString().ToLowerInvariant();
 
     private static string ActorName(BookingActor actor) =>
         actor switch

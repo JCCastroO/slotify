@@ -14,6 +14,10 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
 
     public const string CancellationCheck = "ck_bookings_cancellation";
 
+    public const string ExpiresAtCheck = "ck_bookings_expires_at";
+
+    public const string PendingExpiresAtIndex = "ix_bookings_pending_expires_at";
+
     public const string ProfessionalStartsAtIndex = "ix_bookings_professional_id_starts_at";
 
     public const string ClientStartsAtIndex = "ix_bookings_client_id_starts_at";
@@ -35,6 +39,9 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
             table.HasCheckConstraint(
                 CancellationCheck,
                 $"(status = '{ToText(ReservationStatus.Cancelled)}') = (cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL))");
+            table.HasCheckConstraint(
+                ExpiresAtCheck,
+                $"status <> '{ToText(ReservationStatus.Pending)}' OR expires_at IS NOT NULL");
         });
         reservation.HasKey(entity => entity.Id).HasName("pk_bookings");
         reservation.Property(entity => entity.Id).HasColumnName("id").ValueGeneratedNever();
@@ -57,9 +64,13 @@ internal sealed class ReservationConfiguration : IEntityTypeConfiguration<Reserv
         reservation.Property(entity => entity.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz").IsRequired();
         reservation.Property(entity => entity.CancelledAt).HasColumnName("cancelled_at").HasColumnType("timestamptz");
         reservation.Property(entity => entity.CancelledBy).HasColumnName("cancelled_by").HasColumnType("uuid");
+        reservation.Property(entity => entity.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
         reservation.HasIndex(entity => new { entity.ProfessionalId, entity.StartsAt }).HasDatabaseName(ProfessionalStartsAtIndex);
         reservation.HasIndex(entity => new { entity.ClientId, entity.StartsAt }).HasDatabaseName(ClientStartsAtIndex);
         reservation.HasIndex(entity => new { entity.BusinessId, entity.StartsAt }).HasDatabaseName(BusinessStartsAtIndex);
+        reservation.HasIndex(entity => entity.ExpiresAt)
+            .HasDatabaseName(PendingExpiresAtIndex)
+            .HasFilter($"status = '{ToText(ReservationStatus.Pending)}'");
     }
 
     private static string ToText(ReservationStatus status) => status switch

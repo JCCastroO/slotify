@@ -8,6 +8,12 @@ public static class BookingErrors
     public static BookingException BookingNotActive { get; } =
         new("booking.conflict.booking_not_active", "The booking is no longer active.");
 
+    public static BookingException PaymentTooLate { get; } =
+        new("booking.conflict.payment_too_late", "The payment arrived after the booking expired.");
+
+    public static BookingException BookingNotExpired { get; } =
+        new("booking.conflict.booking_not_expired", "The booking has not reached its expiry time.");
+
     public static BookingException ChangeWindowClosed { get; } =
         new("booking.business.change_window_closed", "A client can change a booking only until 2 hours before it starts.");
 

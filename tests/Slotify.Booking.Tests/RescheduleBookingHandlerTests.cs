@@ -299,6 +299,7 @@ public class RescheduleBookingHandlerTests
 
     [Theory]
     [InlineData(ReservationStatus.Expired)]
+    [InlineData(ReservationStatus.Pending)]
     public async Task A_booking_that_is_not_confirmed_is_not_active(ReservationStatus status)
     {
         typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetValue(stored, status);

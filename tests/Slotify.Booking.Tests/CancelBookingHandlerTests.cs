@@ -188,6 +188,50 @@ public class CancelBookingHandlerTests
         AssertCounted("not_found", null);
     }
 
+    [Theory]
+    [InlineData(ReservationStatus.Confirmed, "confirmed")]
+    [InlineData(ReservationStatus.Pending, "pending")]
+    public async Task A_cancel_counts_one_transition_from_the_previous_status_to_cancelled(ReservationStatus status, string from)
+    {
+        typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetValue(stored, status);
+        var transitions = new MetricCollector<long>(meterFactory, BookingMetrics.MeterName, BookingMetrics.BookingTransitionsName);
+
+        var result = await Cancel(stored.Id, ClientId);
+
+        Assert.True(result.IsSuccess);
+        var measurement = Assert.Single(transitions.GetMeasurementSnapshot());
+        Assert.Equal(1, measurement.Value);
+        Assert.Equal(from, measurement.Tags["from"]);
+        Assert.Equal("cancelled", measurement.Tags["to"]);
+    }
+
+    [Fact]
+    public async Task A_pending_booking_is_cancelled_by_the_client_inside_the_two_hour_window()
+    {
+        typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetValue(stored, ReservationStatus.Pending);
+        now = Start.AddMinutes(-10);
+
+        var result = await Cancel(stored.Id, ClientId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(ReservationStatus.Cancelled, stored.Status);
+        AssertCounted("cancelled", "client");
+    }
+
+    [Fact]
+    public async Task A_repeated_cancel_and_a_refused_cancel_count_no_transition()
+    {
+        var transitions = new MetricCollector<long>(meterFactory, BookingMetrics.MeterName, BookingMetrics.BookingTransitionsName);
+        Assert.True((await Cancel(stored.Id, ClientId)).IsSuccess);
+        await Cancel(stored.Id, ClientId);
+        now = Start.AddMinutes(1);
+        var other = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));
+        reservations.Stored.Add(other);
+        await Cancel(other.Id, ClientId);
+
+        Assert.Single(transitions.GetMeasurementSnapshot());
+    }
+
     private Reservation Expired()
     {
         var reservation = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));

@@ -27,6 +27,7 @@ internal sealed class CancelBookingHandler(
         }
 
         var locked = true;
+        ReservationStatus? transitionedFrom = null;
         var result = await transactions.ExecuteAsync(
             async ct =>
             {
@@ -38,7 +39,8 @@ internal sealed class CancelBookingHandler(
                     return Result.Error<bool>(BookingErrors.BookingNotFound);
                 }
 
-                var alreadyCancelled = reservation.Status == ReservationStatus.Cancelled;
+                var from = reservation.Status;
+                var alreadyCancelled = from == ReservationStatus.Cancelled;
                 var cancelled = reservation.Cancel(request.UserId, actor.Value, time.GetUtcNow());
                 if (!cancelled.IsSuccess)
                 {
@@ -51,7 +53,13 @@ internal sealed class CancelBookingHandler(
                 }
 
                 var saved = await unitOfWork.SaveChangesAsync(ct);
-                return saved.IsSuccess ? Result.Success(true) : Result.Error<bool>(saved.Exception!);
+                if (!saved.IsSuccess)
+                {
+                    return Result.Error<bool>(saved.Exception!);
+                }
+
+                transitionedFrom = from;
+                return Result.Success(true);
             },
             null,
             cancellationToken);
@@ -59,6 +67,11 @@ internal sealed class CancelBookingHandler(
         if (result.TryGetValue(out var changed))
         {
             var outcome = changed ? "cancelled" : "unchanged";
+            if (transitionedFrom is { } previous)
+            {
+                metrics.BookingTransitioned(previous, ReservationStatus.Cancelled);
+            }
+
             metrics.BookingCancelled(outcome, actor.Value);
             logger.LogInformation("Booking {BookingId} cancel finished: {Outcome}", request.BookingId, outcome);
             return Result.Success();
