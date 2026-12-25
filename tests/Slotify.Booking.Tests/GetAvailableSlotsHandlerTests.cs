@@ -259,6 +259,9 @@ public class GetAvailableSlotsHandlerTests
 
         public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<bool> HasActiveOverlapAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
             IReadOnlyCollection<Guid> professionalIds,
             DateTimeOffset from,

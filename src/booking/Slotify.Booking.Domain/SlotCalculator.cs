@@ -64,6 +64,20 @@ public static class SlotCalculator
             slots.OrderBy(slot => slot.StartsAt).ThenBy(slot => slot.ProfessionalId).ToArray());
     }
 
+    public static bool TryGetLocalDate(string timeZoneId, DateTimeOffset instant, out DateOnly date)
+    {
+        var zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(timeZoneId);
+        if (zone is null)
+        {
+            date = default;
+            return false;
+        }
+
+        var local = Instant.FromDateTimeOffset(instant).InZone(zone).Date;
+        date = new DateOnly(local.Year, local.Month, local.Day);
+        return true;
+    }
+
     private static LocalTime LocalTimeOf(TimeOnly time) => new(time.Hour, time.Minute, time.Second);
 
     private static (Instant Start, Instant End) ToInstants(BusyPeriod busy) =>

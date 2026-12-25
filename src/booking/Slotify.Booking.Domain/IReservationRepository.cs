@@ -8,6 +8,12 @@ public interface IReservationRepository
 
     Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<bool> HasActiveOverlapAsync(
+        Guid professionalId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(
         IReadOnlyCollection<Guid> professionalIds,
         DateTimeOffset from,

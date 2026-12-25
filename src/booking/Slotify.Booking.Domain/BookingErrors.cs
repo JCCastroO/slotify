@@ -21,4 +21,32 @@ public static class BookingErrors
 
     public static BookingException ProfessionalNotFound { get; } =
         new("booking.not_found.professional", "The professional was not found.");
+
+    public static BookingException BusinessNotFound { get; } =
+        new("booking.not_found.business", "The business was not found.");
+
+    public static BookingException InvalidRequest { get; } = new(
+        "booking.validation.invalid_request",
+        "The request is not valid.",
+        new Dictionary<string, string[]> { ["request"] = ["The business, service and professional ids must not be empty."] });
+
+    public static BookingException InvalidStartsAt { get; } = new(
+        "booking.validation.invalid_starts_at",
+        "The start time is not valid.",
+        new Dictionary<string, string[]> { ["startsAt"] = ["The start time must be an ISO 8601 date and time with an offset."] });
+
+    public static BookingException ItemInactive { get; } =
+        new("booking.conflict.item_inactive", "The service or the professional is inactive.");
+
+    public static BookingException SlotTaken { get; } =
+        new("booking.conflict.slot_taken", "The requested time slot is already booked.");
+
+    public static BookingException SlotNotOffered { get; } =
+        new("booking.business.slot_not_offered", "The requested time is not offered.");
+
+    public static BookingException ServiceNotOffered { get; } =
+        new("booking.business.service_not_offered", "The professional does not offer this service.");
+
+    public static BookingException BusinessTimeZoneUnknown { get; } =
+        new("booking.business.unknown_time_zone", "The business time zone is not known.");
 }
