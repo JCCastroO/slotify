@@ -8,9 +8,13 @@ internal sealed class BookingMetrics
 
     public const string BookingsCreatedName = "slotify.booking.bookings_created";
 
+    public const string SlotSearchesName = "slotify.booking.slot_searches";
+
     public const string OutcomeTag = "outcome";
 
     private readonly Counter<long> bookingsCreated;
+
+    private readonly Counter<long> slotSearches;
 
     public BookingMetrics(IMeterFactory meterFactory)
     {
@@ -19,8 +23,31 @@ internal sealed class BookingMetrics
             BookingsCreatedName,
             unit: "{booking}",
             description: "Booking creation attempts by outcome");
+        slotSearches = meter.CreateCounter<long>(
+            SlotSearchesName,
+            unit: "{search}",
+            description: "Available slot searches by outcome");
     }
 
     public void BookingCreated(string outcome) =>
         bookingsCreated.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome));
+
+    public void SlotSearched(SlotSearchOutcome outcome) =>
+        slotSearches.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
+        {
+            SlotSearchOutcome.Success => "success",
+            SlotSearchOutcome.InvalidDate => "invalid_date",
+            SlotSearchOutcome.ServiceNotFound => "service_not_found",
+            SlotSearchOutcome.ProfessionalNotFound => "professional_not_found",
+            _ => "unknown_time_zone",
+        }));
+}
+
+internal enum SlotSearchOutcome
+{
+    Success,
+    InvalidDate,
+    ServiceNotFound,
+    ProfessionalNotFound,
+    UnknownTimeZone,
 }
