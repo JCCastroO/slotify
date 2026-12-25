@@ -82,6 +82,7 @@ app.MapBookingListSlots();
 app.MapBookingCreate();
 app.MapBookingGet();
 app.MapBookingCancel();
+app.MapBookingReschedule();
 app.MapBookingList();
 app.MapBookingListBusiness();
 app.MapIdentityRegister();
