@@ -31,6 +31,7 @@ builder.Services.AddSwaggerGen(options =>
     });
     options.AddBearerSecurity();
     options.AddWorkingHoursExamples();
+    options.AddSlotsExamples();
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
@@ -76,6 +77,7 @@ app.UseAuthorization();
 app.UseRequestBodyLimit();
 
 app.MapBookingPing();
+app.MapBookingListSlots();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
