@@ -17,18 +17,18 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
 
     private static readonly string[] Days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-    private static string FutureDate => DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd");
+    internal static string FutureDate => DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd");
 
-    private static string StartsAt(string time = "09:00") => $"{FutureDate}T{time}:00-03:00";
+    internal static string StartsAt(string time = "09:00") => $"{FutureDate}T{time}:00-03:00";
 
     private async Task<WebApplicationFactory<Program>> StartAsync() =>
         ApiFactory.Create("Development", await postgres.CreateDatabaseAsync());
 
-    private static async Task<string> SignInAsync(HttpClient client, string email) =>
+    internal static async Task<string> SignInAsync(HttpClient client, string email) =>
         (await (await client.PostAsJsonAsync("/v1/identity/sign-in", new { email, password = Password }))
             .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
 
-    private static async Task<string> TokenAsync(HttpClient client, string email, string? role)
+    internal static async Task<string> TokenAsync(HttpClient client, string email, string? role)
     {
         await client.PostAsJsonAsync("/v1/identity/register", new { email, password = Password });
         var token = await SignInAsync(client, email);
@@ -42,7 +42,7 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
         return token;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, string? token, object? body = null)
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, string? token, object? body = null)
     {
         using var request = new HttpRequestMessage(method, url);
         if (body is not null)
@@ -58,16 +58,16 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
         return await client.SendAsync(request);
     }
 
-    private static async Task<Guid> CreateAsync(HttpClient client, string token, string url, object body)
+    internal static async Task<Guid> CreateAsync(HttpClient client, string token, string url, object body)
     {
         var response = await SendAsync(client, HttpMethod.Post, url, token, body);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private sealed record Scenario(Guid Business, Guid Service, Guid Professional);
+    internal sealed record Scenario(Guid Business, Guid Service, Guid Professional);
 
-    private static async Task<Scenario> SeedAsync(HttpClient client, string owner)
+    internal static async Task<Scenario> SeedAsync(HttpClient client, string owner)
     {
         var business = await CreateAsync(client, owner, "/v1/catalog/businesses", new { name = "Acme", timeZone = "America/Sao_Paulo" });
         var root = $"/v1/catalog/businesses/{business}";
@@ -79,9 +79,9 @@ public class CreateBookingEndpointTests(PostgresFixture postgres)
         return new Scenario(business, service, professional);
     }
 
-    private static string Url(Guid business) => $"/v1/booking/businesses/{business}/bookings";
+    internal static string Url(Guid business) => $"/v1/booking/businesses/{business}/bookings";
 
-    private static object Body(Scenario scenario, string? startsAt = null) =>
+    internal static object Body(Scenario scenario, string? startsAt = null) =>
         new { serviceId = scenario.Service, professionalId = scenario.Professional, startsAt = startsAt ?? StartsAt() };
 
     private static async Task<string> CodeAsync(HttpResponseMessage response) =>
