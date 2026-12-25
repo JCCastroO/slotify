@@ -65,7 +65,7 @@ internal sealed class CancelBookingHandler(
         }
 
         var error = result.Exception!;
-        var failure = error is BookingException exception ? exception.Code.Split('.')[^1] : "error";
+        var failure = ReferenceEquals(error, BookingErrors.BookingNotFound) ? "not_found" : error is BookingException exception ? exception.Code.Split('.')[^1] : "error";
         metrics.BookingCancelled(failure, locked ? actor : null);
         logger.LogInformation("Booking {BookingId} not cancelled: {Outcome}", request.BookingId, failure);
         return Result.Error(error);

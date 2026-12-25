@@ -175,6 +175,19 @@ public class CancelBookingHandlerTests
         AssertCounted("booking_already_started", "owner");
     }
 
+    [Fact]
+    public async Task A_booking_deleted_after_the_pre_read_is_not_found_without_an_actor_tag()
+    {
+        reservations.HideFromLock = true;
+
+        var result = await Cancel(stored.Id, ClientId);
+
+        Assert.Equal("booking.not_found.booking", Code(result));
+        Assert.Equal(1, reservations.Locks);
+        Assert.Equal(0, unitOfWork.Saves);
+        AssertCounted("not_found", null);
+    }
+
     private Reservation Expired()
     {
         var reservation = Reservation.Create(BusinessId, Guid.NewGuid(), Guid.NewGuid(), ClientId, Start, new BookedService("Cut", 60, 5000, "BRL"), Start.AddDays(-2));
@@ -221,6 +234,8 @@ public class CancelBookingHandlerTests
 
         public int Locks { get; private set; }
 
+        public bool HideFromLock { get; set; }
+
         public void Add(Reservation reservation) => throw new NotSupportedException();
 
         public Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -229,7 +244,7 @@ public class CancelBookingHandlerTests
         public Task<Reservation?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken)
         {
             Locks++;
-            return Task.FromResult(Stored.FirstOrDefault(reservation => reservation.Id == id));
+            return HideFromLock ? Task.FromResult<Reservation?>(null) : Task.FromResult(Stored.FirstOrDefault(reservation => reservation.Id == id));
         }
 
         public Task<IReadOnlyList<Reservation>> ListByBusinessAsync(Guid businessId, Guid? professionalId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>

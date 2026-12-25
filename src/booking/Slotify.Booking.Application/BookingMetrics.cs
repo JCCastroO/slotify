@@ -107,8 +107,16 @@ internal sealed class BookingMetrics : IBookingDeadlockRetryRecorder
         bookingsCancelled.Add(
             1,
             new KeyValuePair<string, object?>(OutcomeTag, outcome),
-            new KeyValuePair<string, object?>(ActorTag, actor.Value == BookingActor.Owner ? "owner" : "client"));
+            new KeyValuePair<string, object?>(ActorTag, ActorName(actor.Value)));
     }
+
+    private static string ActorName(BookingActor actor) =>
+        actor switch
+        {
+            BookingActor.Owner => "owner",
+            BookingActor.Client => "client",
+            _ => throw new ArgumentOutOfRangeException(nameof(actor), actor, "Unknown booking actor."),
+        };
 
     public void SlotSearched(SlotSearchOutcome outcome) =>
         slotSearches.Add(1, new KeyValuePair<string, object?>(OutcomeTag, outcome switch
