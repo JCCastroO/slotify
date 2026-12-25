@@ -18,9 +18,11 @@ public static class BookingModule
 
         builder.Services.AddDbContext<BookingDbContext>((services, options) =>
             options.UseBookingNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
-        builder.EnrichNpgsqlDbContext<BookingDbContext>();
+        builder.EnrichNpgsqlDbContext<BookingDbContext>(settings => settings.DisableRetry = true);
 
         builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
+        builder.Services.AddScoped<IBookingUnitOfWork>(services => services.GetRequiredService<BookingDbContext>());
+        builder.Services.AddScoped<IBookingTransactions>(services => services.GetRequiredService<BookingDbContext>());
 
         return builder;
     }
