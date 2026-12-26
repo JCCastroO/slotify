@@ -250,7 +250,7 @@ public class AuthenticationTests(PostgresFixture postgres)
         Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/v1/identity/sign-in");
         Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/health/live");
         Assert.Contains(endpoints, endpoint => endpoint.RoutePattern.RawText == "/health/ready");
-        Assert.Empty(EndpointAuthCoverage.FindViolations(endpoints));
+        Assert.Empty(EndpointAuthCoverage.FindViolations(endpoints, development));
     }
 
     [Theory]

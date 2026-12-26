@@ -174,7 +174,7 @@ internal sealed partial class ProcessPixWebhookHandler(
     private static partial Regex EventIdPattern();
 
     [GeneratedRegex(@"^[A-Za-z0-9]{1,35}\z")]
-    private static partial Regex TxidPattern();
+    internal static partial Regex TxidPattern();
 
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,7})?)?(Z|[+-][0-9]{2}:[0-9]{2})\z")]
     private static partial Regex InstantPattern();

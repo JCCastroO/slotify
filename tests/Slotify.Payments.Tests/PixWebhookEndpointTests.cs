@@ -423,7 +423,7 @@ public class PixWebhookEndpointTests(PostgresFixture postgres)
         return request;
     }
 
-    private static int FreePort()
+    internal static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -455,10 +455,10 @@ public class PixWebhookEndpointTests(PostgresFixture postgres)
     private static string[] Tags(MetricCollector<long> collector, string tag) =>
         [.. collector.GetMeasurementSnapshot().Select(measurement => (string)measurement.Tags[tag]!)];
 
-    private static async Task<string> CodeAsync(HttpResponseMessage response) =>
+    internal static async Task<string> CodeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, string? token, object? body = null)
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string url, string? token, object? body = null)
     {
         using var request = new HttpRequestMessage(method, url);
         if (url.EndsWith("/bookings", StringComparison.Ordinal))
@@ -483,7 +483,7 @@ public class PixWebhookEndpointTests(PostgresFixture postgres)
         (await (await client.PostAsJsonAsync("/v1/identity/sign-in", new { email, password = Password }))
             .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
 
-    private static async Task<string> TokenAsync(HttpClient client, string email, string role)
+    internal static async Task<string> TokenAsync(HttpClient client, string email, string role)
     {
         await client.PostAsJsonAsync("/v1/identity/register", new { email, password = Password });
         var token = await SignInAsync(client, email);
@@ -498,7 +498,7 @@ public class PixWebhookEndpointTests(PostgresFixture postgres)
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<Guid> BookAsync(HttpClient client, string owner, string clientToken)
+    internal static async Task<Guid> BookAsync(HttpClient client, string owner, string clientToken)
     {
         var business = await CreateAsync(client, owner, "/v1/catalog/businesses", new { name = "Acme", timeZone = "America/Sao_Paulo" });
         var root = $"/v1/catalog/businesses/{business}";

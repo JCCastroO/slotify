@@ -43,6 +43,11 @@ builder.Services.AddReadinessChecks();
 builder.ListenOnInternalHealthPort();
 builder.Services.AddRequestLimits();
 
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddPaymentsDevPay();
+}
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -89,6 +94,11 @@ app.MapBookingList();
 app.MapBookingListBusiness();
 app.MapPaymentsDeposit();
 app.MapPaymentsWebhook();
+if (app.Environment.IsDevelopment())
+{
+    app.MapPaymentsDevPay();
+}
+
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
