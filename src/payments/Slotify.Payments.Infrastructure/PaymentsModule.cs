@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Slotify.Payments.Application;
 using Slotify.Payments.Domain;
 using Slotify.Payments.Infrastructure.Persistence;
@@ -15,6 +16,13 @@ public static class PaymentsModule
     public static IHostApplicationBuilder AddPaymentsModule(this IHostApplicationBuilder builder)
     {
         builder.Services.AddPaymentsApplication();
+
+        builder.Services.AddSingleton<IValidateOptions<PaymentsWebhookOptions>, PaymentsWebhookOptionsValidator>();
+        builder.Services.AddOptions<PaymentsWebhookOptions>()
+            .BindConfiguration(PaymentsWebhookOptions.SectionName)
+            .ValidateOnStart();
+        builder.Services.AddSingleton(services =>
+            new PixWebhookKey(services.GetRequiredService<IOptions<PaymentsWebhookOptions>>().Value.SigningSecret!));
 
         builder.Services.AddDbContext<PaymentsDbContext>((services, options) =>
             options.UsePaymentsNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
