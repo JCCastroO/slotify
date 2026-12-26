@@ -43,6 +43,8 @@ public static class BookingModule
         builder.Services.AddOutboxWriter();
         builder.Services.AddScoped<IBookingOutbox, BookingOutbox>();
         builder.Services.AddOutboxDispatcher<BookingOutboxTransactions>("Booking", BookingDbContext.Schema);
+        builder.Services.AddInbox<BookingDbContext>("Booking", BookingDbContext.Schema);
+        builder.Services.AddScoped<IBookingInbox, BookingInbox>();
 
         return builder;
     }
