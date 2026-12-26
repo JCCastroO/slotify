@@ -35,11 +35,13 @@ public class EndpointAuthCoverageTests
             Endpoint("/swaggerfoo", new AllowAnonymousAttribute()),
             Endpoint("/health/ready/extra", new AllowAnonymousAttribute()),
             Endpoint("/v1/payments/webhooks/pix", new AllowAnonymousAttribute()),
+            Endpoint("/v1/payments/dev/pix/{txid}/pay", new AllowAnonymousAttribute()),
         };
 
         Assert.Equal(
-            ["/health/ready/extra", "/swaggerfoo", "/v1/fake/bare-authorize", "/v1/fake/no-rule", "/v1/fake/open"],
+            ["/health/ready/extra", "/swaggerfoo", "/v1/fake/bare-authorize", "/v1/fake/no-rule", "/v1/fake/open", "/v1/payments/dev/pix/{txid}/pay"],
             EndpointAuthCoverage.FindViolations(endpoints));
+        Assert.DoesNotContain("/v1/payments/dev/pix/{txid}/pay", EndpointAuthCoverage.FindViolations(endpoints, development: true));
     }
 
     [Fact]
@@ -48,6 +50,7 @@ public class EndpointAuthCoverageTests
         Assert.Equal(
             ["/v1/identity/register", "/v1/identity/sign-in", "/v1/booking/ping", "/health/live", "/v1/payments/webhooks/pix"],
             EndpointAuthCoverage.PublicRoutes);
+        Assert.Equal(["/v1/payments/dev/pix/{txid}/pay"], EndpointAuthCoverage.DevelopmentOnlyPublicRoutes);
         Assert.Equal(["/swagger"], EndpointAuthCoverage.PublicRoutePrefixes);
         Assert.DoesNotContain("/health/ready", EndpointAuthCoverage.PublicRoutes);
         Assert.Equal(["/health/ready"], EndpointAuthCoverage.InternalRoutes);

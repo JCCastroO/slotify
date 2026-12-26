@@ -13,6 +13,8 @@ namespace Slotify.Api.Endpoints;
 
 internal static class PaymentsWebhookEndpoint
 {
+    public const string Route = "/v1/payments/webhooks/pix";
+
     private const string OperationId = "PaymentsPixWebhook";
 
     private const int MaxBodyBytes = 16 * 1024;
@@ -24,7 +26,7 @@ internal static class PaymentsWebhookEndpoint
 
     public static IEndpointRouteBuilder MapPaymentsWebhook(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/payments/webhooks/pix", async (IPixWebhookVerifier verifier, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
+        app.MapPost(Route, async (IPixWebhookVerifier verifier, ISender sender, HttpContext http, CancellationToken cancellationToken) =>
             {
                 var body = await RequestBodyLimit.ReadAsync(http.Request, MaxBodyBytes, cancellationToken);
                 var verified = verifier.Verify(

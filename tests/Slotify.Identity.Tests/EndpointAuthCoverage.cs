@@ -20,15 +20,20 @@ internal static class EndpointAuthCoverage
 
     public static readonly IReadOnlyList<string> InternalRoutes = ["/health/ready"];
 
-    public static IReadOnlyList<string> FindViolations(IEnumerable<RouteEndpoint> endpoints) =>
-        endpoints.Where(endpoint => !IsCovered(endpoint)).Select(Route).Order(StringComparer.Ordinal).ToList();
+    // Public only in Development, where alone they are mapped.
+    public static readonly IReadOnlyList<string> DevelopmentOnlyPublicRoutes = ["/v1/payments/dev/pix/{txid}/pay"];
 
-    private static bool IsCovered(RouteEndpoint endpoint)
+    public static IReadOnlyList<string> FindViolations(IEnumerable<RouteEndpoint> endpoints, bool development = false) =>
+        endpoints.Where(endpoint => !IsCovered(endpoint, development)).Select(Route).Order(StringComparer.Ordinal).ToList();
+
+    private static bool IsCovered(RouteEndpoint endpoint, bool development)
     {
         var route = Route(endpoint);
         if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
         {
-            return IsPublic(route) || InternalRoutes.Contains(route, StringComparer.Ordinal);
+            return IsPublic(route)
+                || InternalRoutes.Contains(route, StringComparer.Ordinal)
+                || (development && DevelopmentOnlyPublicRoutes.Contains(route, StringComparer.Ordinal));
         }
 
         return endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => !string.IsNullOrEmpty(data.Policy));
