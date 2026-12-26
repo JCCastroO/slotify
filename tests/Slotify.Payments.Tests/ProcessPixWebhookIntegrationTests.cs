@@ -307,6 +307,62 @@ public class ProcessPixWebhookIntegrationTests(PostgresFixture postgres)
         Assert.Equal((2L, 2L), await EventsAsync(scenario));
     }
 
+    [Fact]
+    public async Task The_same_wrong_amount_event_sent_10_times_at_once_is_applied_once()
+    {
+        const int senders = 10;
+        await using var scenario = await StartAsync();
+        var received = Collect(scenario, PaymentsMetrics.WebhooksReceivedName);
+        var paidAt = DateTimeOffset.UtcNow;
+
+        Task<Result[]> sending;
+        await using (var connection = new NpgsqlConnection(scenario.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+            await using (var hold = new NpgsqlCommand("SELECT 1 FROM payments.charges FOR NO KEY UPDATE", connection))
+            {
+                await hold.ExecuteNonQueryAsync();
+            }
+
+            // All of them pass the unlocked duplicate check before any of them can record the event.
+            sending = Task.WhenAll(Enumerable.Range(0, senders)
+                .Select(_ => Task.Run(() => ProcessAsync(scenario, "evt-1", paidAt, Deposit - 1))));
+            await WaitForLockWaitersAsync(scenario, senders);
+            await transaction.CommitAsync();
+        }
+
+        var results = await sending.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.All(results, result => Assert.True(result.IsSuccess));
+        Assert.Equal(("pending", 1), await BookingAsync(scenario));
+        Assert.Equal(("amount_mismatch", 2), await ChargeAsync(scenario));
+        Assert.Equal((1L, 1L), await EventsAsync(scenario));
+        var outcomes = Tags(received, PaymentsMetrics.OutcomeTag);
+        Assert.Equal(senders, outcomes.Length);
+        Assert.Single(outcomes, outcome => outcome == "amount_mismatch");
+        Assert.Equal(senders - 1, outcomes.Count(outcome => outcome == "already_processed"));
+    }
+
+    private static async Task WaitForLockWaitersAsync(Scenario scenario, int expected)
+    {
+        await using var connection = new NpgsqlConnection(scenario.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            connection);
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        long waiting;
+        do
+        {
+            await Task.Delay(20);
+            waiting = (long)(await command.ExecuteScalarAsync())!;
+        }
+        while (waiting < expected && DateTime.UtcNow < deadline);
+
+        Assert.Equal(expected, waiting);
+    }
+
     private static async Task CancelAsync(Scenario scenario)
     {
         var response = await SendAsync(scenario.Client, HttpMethod.Post, $"/v1/booking/bookings/{scenario.BookingId}/cancel", scenario.ClientToken);
