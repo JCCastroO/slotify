@@ -12,4 +12,9 @@ internal sealed class ChargeRepository(PaymentsDbContext context) : IChargeRepos
 
     public Task<Charge?> GetByTxidAsync(string txid, CancellationToken cancellationToken) =>
         context.Charges.AsNoTracking().FirstOrDefaultAsync(charge => charge.Txid == txid, cancellationToken);
+
+    public Task<Charge?> GetByTxidForUpdateAsync(string txid, CancellationToken cancellationToken) =>
+        context.Charges
+            .FromSqlInterpolated($"SELECT * FROM payments.charges WHERE txid = {txid} FOR NO KEY UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
 }

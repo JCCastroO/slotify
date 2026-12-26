@@ -205,6 +205,9 @@ public class RequestDepositHandlerTests(PostgresFixture postgres)
 
         public void Add(Charge charge) => inner.Add(charge);
 
+        public Task<Charge?> GetByTxidForUpdateAsync(string txid, CancellationToken cancellationToken) =>
+            inner.GetByTxidForUpdateAsync(txid, cancellationToken);
+
         public Task<Charge?> GetByTxidAsync(string txid, CancellationToken cancellationToken) =>
             inner.GetByTxidAsync(txid, cancellationToken);
 

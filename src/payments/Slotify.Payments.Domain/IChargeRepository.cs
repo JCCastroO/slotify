@@ -7,4 +7,6 @@ public interface IChargeRepository
     Task<Charge?> GetByBookingIdAsync(Guid bookingId, CancellationToken cancellationToken);
 
     Task<Charge?> GetByTxidAsync(string txid, CancellationToken cancellationToken);
+
+    Task<Charge?> GetByTxidForUpdateAsync(string txid, CancellationToken cancellationToken);
 }
