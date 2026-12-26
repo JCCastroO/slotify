@@ -79,8 +79,9 @@ which each producer's Infrastructure implements by calling its own port with `ve
 ### 2. Architecture tests (Q4)
 
 All in `tests/Slotify.Architecture.Tests`, which gets a `ProjectReference` to both shared projects.
-"Abstractions" is `Slotify.BuildingBlocks.Messaging`; "EF project" is the other one. #189 adds rules 1 to 7;
-#192 adds rule 8.
+"Abstractions" is `Slotify.BuildingBlocks.Messaging`; "EF project" is the other one. #189 adds rules 1 to 7
+(including the relaxed assertion of rule 7); #192 adds rule 8. `BookingDepositContractTests` also asserts that
+`ConfirmPaidResult` is exported: **#193**, which removes the type, removes that assertion.
 
 | # | Rule | Where |
 |---|------|-------|
@@ -123,6 +124,16 @@ creates `messageId` with `Guid.CreateVersion7()`; it is also the outbox row id.
 "Booking fields" are `BookingId`, `Version`, `BusinessId`, `ClientId`, `StartsAt`, `EndsAt`: ids and instants,
 so Notifications can schedule without a synchronous call. No event carries a name or an email.
 
+At send time (#200) Notifications reads the rest through contracts **[choice]**:
+
+- Address: `IUserEmailLookup.GetEmailAsync(clientId)` in `Identity.Contracts` (#197).
+- Service name: a new read in `Booking.Contracts`, by `bookingId`, returning the name copied onto the booking
+  (ADR 0016). So events need no `ServiceId`, and a later rename does not change what the client booked.
+- Time zone: a new read in `Catalog.Contracts`, by `businessId`. `ISchedulingReadContract` does not fit: it
+  needs a date range and refuses inactive services and professionals.
+
+No issue lists the two new reads; #200 should add them.
+
 - Each record has `public const string TypeName`. The producer's Infrastructure registers it at startup.
 - A duplicate name or type fails at startup. `Enqueue` of an unregistered type throws.
 - A type name is never changed or reused. Renaming the class or namespace changes nothing on the wire.
@@ -144,7 +155,8 @@ so Notifications can schedule without a synchronous call. No event carries a nam
 ### 5. Writing, consuming and registering (Q8)
 
 **Producer.** Each producer's Application declares `I<Module>Outbox.Enqueue(IIntegrationEvent)`. Its
-Infrastructure adds the row to the module's `DbContext`, so the row commits with the business change. Call it
+Infrastructure adds the row to the module's `DbContext`, so the row commits with the business change. The row
+starts with `status = 'pending'`, `attempts = 0` and `next_attempt_at = occurred_at`. Call it
 inside the `ExecuteAsync` delegate (or before the single `SaveChanges`), because the strategy clears the change
 tracker on each attempt.
 
@@ -163,21 +175,52 @@ Each handler runs one transaction of its own module:
 `verifySucceeded` is `null`: after an unknown commit the rerun finds the inbox row. Returning normally means
 "done", and business outcomes (a late payment) are done. Anything that must be retried throws.
 
+`ExecuteAsync` returns a `Result<T>` and rolls back on failure, but `HandleAsync` returns a plain `Task`. **A
+handler must throw when `ExecuteAsync` returns a failure**; ignoring it would mark a rolled-back message
+`processed`. #191 proves it with a test handler:
+`A_failed_transaction_result_makes_the_handler_throw_and_the_message_stays_pending`.
+
 ### 6. The dispatcher: lease, batch and timing (Q9, Q10)
 
 One hosted service per producer module, on that module's table.
 
 1. **Claim** (short transaction through the module's execution strategy):
-   `UPDATE ... SET next_attempt_at = now + 60 s WHERE id IN (SELECT id ... WHERE status = 'pending' AND
-   next_attempt_at <= now AND type = ANY(<types with a consumer>) ORDER BY next_attempt_at, id LIMIT 20
-   FOR UPDATE SKIP LOCKED) RETURNING ...`. The new `next_attempt_at` is the lease and the claim token
-   (microsecond precision, as `timestamptz` stores it).
+
+   ```sql
+   WITH due AS MATERIALIZED (
+       SELECT id FROM <schema>.outbox_messages
+       WHERE status = 'pending' AND next_attempt_at <= @now AND type = ANY(@types_with_a_consumer)
+       ORDER BY next_attempt_at, id LIMIT @batch_size
+       FOR UPDATE SKIP LOCKED)
+   UPDATE <schema>.outbox_messages AS m SET next_attempt_at = @lease_end
+   FROM due WHERE m.id = due.id RETURNING m.*
+   ```
+
+   The materialized CTE keeps the limit; `WHERE id IN (SELECT ... LIMIT ...)` can claim more under some plans.
+   `@lease_end` (`now` + 60 s) is the lease and the **claim token** (microsecond precision, as `timestamptz`
+   stores it).
 2. **Deliver**, outside any dispatcher transaction, one message at a time. Each consumer gets its own DI scope.
-   One 10 s timeout covers all consumers of a message.
-3. **Mark**, in a short transaction per message, only `WHERE id = @id AND status = 'pending' AND
-   next_attempt_at = @token`. No row updated means the lease was lost; nothing else is done.
-4. Do not start a message with less than 15 s of lease left. Release unstarted rows (`next_attempt_at = now`).
-   A full batch is followed at once by the next claim; otherwise wait 1 s.
+   One 10 s timeout (`DeliveryTimeout`) covers all consumers of a message.
+3. **Mark**, in a short transaction per message, only `WHERE id = @id AND next_attempt_at = @token`, writing
+   values computed before the transaction (`attempts` as a number, not `+ 1`). A terminal mark (`processed` or
+   `dead`) leaves `next_attempt_at` as the token and also requires `status IN ('pending', @new_status)`. So a
+   rerun after an unknown commit matches its own write, and the `dead` log and counter are not skipped. A
+   retry mark moves `next_attempt_at` and requires `status = 'pending'`. No row updated means the lease was
+   lost, or a retry mark had already committed.
+4. Do not start a message with less than `DeliveryTimeout + LeaseMargin` of lease left (`LeaseMargin` is a
+   constant 5 s). **Release** the unstarted rows with `SET next_attempt_at = @now WHERE id = ANY(@ids) AND
+   status = 'pending' AND next_attempt_at = @token`; a row that no longer matches belongs to someone else and is
+   left alone. A full batch is followed at once by the next claim; otherwise wait 1 s.
+
+**Time.** Claim, lease, backoff, `processed_at` and cleanup take `now` from `TimeProvider`, passed as a
+parameter, never SQL `now()`. The clock difference between instances must be much smaller than the lease: an
+instance that runs ahead can reclaim a live lease.
+
+**Shutdown and errors.** When the host stops, no attempt is recorded: a finished delivery is still marked, and
+the other claimed rows, including the one in flight, are released (token guarded, with a new short-lived
+cancellation token, since the stopping token is already cancelled). Only the delivery timeout turns a
+cancellation into a failure. A database error in the loop is logged and the loop continues after the poll
+interval.
 
 Why a lease and not row locks held during delivery:
 
@@ -196,14 +239,15 @@ What can go wrong, and why it is safe. **Delivery is at least once, never exactl
 | Crash after the claim | The rows become due again when the lease ends |
 | Crash after a consumer committed, before the mark | Redelivered; the inbox skips that consumer |
 | Claim commit result unknown | The rerun does not see the leased rows; they wait one lease. Nothing is lost |
-| Mark commit result unknown | The rerun matches no row (token or status changed). No double count of `attempts` |
+| Mark commit result unknown | Terminal mark: the rerun rewrites the same values. Retry mark: it matches no row. No double count. A crash between the commit and the log still loses that log and counter |
 | A consumer ignores cancellation past the lease | Another instance may run it at the same time; the inbox primary key lets only one commit |
 
 Two dispatchers do not deliver the same message twice while each delivery ends within its lease, which is the
 case #190 tests.
 
 Configuration, per module, section `<Module>:Outbox` (for example `Booking:Outbox`): `Enabled` (default true),
-`PollInterval`, `BatchSize`, `LeaseDuration`, `DeliveryTimeout`, validated at startup. As with
+`PollInterval`, `BatchSize`, `LeaseDuration`, `DeliveryTimeout`, validated at startup, including
+`LeaseDuration >= DeliveryTimeout + LeaseMargin`. As with
 `Booking:ExpiryJob`, a disabled dispatcher logs one line and stops. Tests disable it and call `RunOnceAsync`.
 
 ### 7. Failures, dead letters and missing consumers (Q11, Q12)
@@ -225,9 +269,10 @@ Configuration, per module, section `<Module>:Outbox` (for example `Booking:Outbo
 - This covers only the **first** consumer of a type. A second consumer added later does not receive messages
   already `processed`.
 - **Replay** of a dead message, by a human, after the cause is fixed:
-  `UPDATE <schema>.outbox_messages SET status = 'pending', attempts = 0, next_attempt_at = now(),
+  `UPDATE <schema>.outbox_messages SET status = 'pending', attempts = 0, next_attempt_at = occurred_at,
   last_error = NULL WHERE id = '<id>' AND status = 'dead';`
-  Consumers that had succeeded skip it while their inbox row exists. Every consumer must also be harmless when
+  `occurred_at` is in the past, so the row is due at once and the database clock is not used. Consumers that had
+  succeeded skip it while their inbox row exists. Every consumer must also be harmless when
   repeated (confirm, refund, unique email, role grant), because inbox rows are cleaned up (section 10).
 
 ### 8. Deposit timeliness with an asynchronous confirm
@@ -237,7 +282,17 @@ inline expiry (`ExpireOverduePendingAsync`) expire any overdue `pending` booking
 final (ADR 0017). Today only a late webhook meets this. With the outbox, **an on-time payment whose delivery is
 delayed past the expiry of its booking is refunded, not confirmed.** Normally the delay is about a second. A
 payment made in the last minute is at risk after one failed delivery, and a long outage turns on-time payments
-into refunds. No slot is double booked and no money is left unaccounted. Accepted (open question 4).
+into refunds. No slot is double booked.
+
+The refund is itself a message. While `PaymentConfirmed` or `DepositRefundRequested` is `dead` (or waiting for
+a consumer), the money **is** unaccounted: the charge stays `paid` although the booking is not `confirmed`,
+until someone replays it.
+
+This **narrows** the spec ("stopping the app right after the payment is saved still leads to a confirmed
+booking and an email after a restart") and #194's "A restart after the payment still gives a confirmed
+booking". Both hold only if the message is delivered before `expires_at`. If the downtime passes it, the
+booking expires (the job runs as soon as the app starts) and the result is a refund and no email. **Proposed**
+(open question 4).
 
 ### 9. The flow, and what changes in ADR 0017 (Q13)
 
@@ -254,8 +309,9 @@ into refunds. No slot is double booked and no money is left unaccounted. Accepte
   finds a cancelled booking and requests the refund.
 - **ADR 0017, amended:** section 2 (`paid` no longer depends on the booking's answer; refunds are a second
   transition from `paid`), sections 3 to 5 (the synchronous confirm and its order), and the invariant "never
-  `paid` and `expired`", which now holds only **after** the messages are delivered. Race tests must dispatch
-  before asserting it. A client may read `pending` for a moment after the webhook answered 200.
+  `paid` and `expired`", which now holds only **after** the messages are delivered, and not while one of them
+  is `dead`. Race tests must dispatch before asserting it. A client may read `pending` for a moment after the
+  webhook answered 200.
 
 ### 10. Persistence, metrics, cleanup and logs (Q15)
 
@@ -278,8 +334,9 @@ Index: `ix_outbox_messages_due ON (next_attempt_at) WHERE status = 'pending'`.
 **`<schema>.inbox_messages`:** `message_id uuid`, `consumer varchar(100)`, `processed_at timestamptz`, all not
 null; `pk_inbox_messages (message_id, consumer)`.
 
-Outbox tables: `booking`, `payments` (#189), `catalog` (#211). Inbox tables: `booking`, `payments`,
-`notifications`, `identity`, each added by its first consumer.
+Outbox tables: `booking`, `payments` (#189), `catalog` (#211). Inbox tables: **#191** adds `booking` and
+`payments` (migration `AddInboxMessages`), so it can prove the inbox without real consumers; #198 adds
+`notifications`; #213 adds `identity`.
 
 **Metrics.** The shared code takes the module name and creates instruments on that module's existing meter
 `Slotify.<Module>` through `IMeterFactory`. Tags are closed sets, never ids.
@@ -293,6 +350,8 @@ Outbox tables: `booking`, `payments` (#189), `catalog` (#211). Inbox tables: `bo
 | `slotify.booking.payment_confirmations` | counter, `{message}` | `outcome`: `confirmed`, `already_confirmed`, `too_late`, `not_pending` | #194 |
 | `slotify.payments.refunds_simulated` | existing counter | `reason`: `too_late`, `not_pending`, `booking_cancelled` | #195, once per real transition |
 | `slotify.identity.professional_role_grants` | counter, `{grant}` | `outcome`: `granted`, `already_granted` | #213 |
+| `slotify.catalog.professionals_linked` | counter, `{professional}` | none | #211, once per new link |
+| `slotify.notifications.emails_scheduled` | counter, `{email}` | `kind`: `confirmation`, `reminder` | #198; #199 reuses it |
 
 `Slotify.Notifications` is added to `AddMeter` by the first task that records on it. In
 `slotify.payments.webhooks_received` (#193) the outcomes `confirmed`, `already_confirmed`, `refunded_too_late`
@@ -325,17 +384,17 @@ or the payload to the logger.
 
 ## Consequences
 
-- A booking is confirmed even if the app stops right after the payment, at the price of a short delay and of
-  the refund case of section 8.
+- A payment is not lost if the app stops right after it: the booking is confirmed if delivery happens before
+  `expires_at`, and refunded otherwise (section 8).
 - The shared projects are a coupling point: a change in them affects every producer and consumer.
 - Every consumer must be idempotent and tolerate any order.
 - A stuck or dead message needs a human. There is no replay endpoint and no alert yet.
 
 ## Order of work
 
-1. #192 (records) needs the abstractions project, so it follows **#189**, which creates both projects, rules 1
-   to 7 and the `booking` and `payments` outbox.
-2. #190 (dispatcher), then #191 (inbox).
+1. **#189** creates both projects, rules 1 to 7 and the `booking` and `payments` outbox. #192 (records) needs
+   the abstractions project: **add the dependency on #189 to issue #192** (it lists only #188).
+2. #190 (dispatcher), then #191 (inbox, with its `booking` and `payments` tables).
 3. **#194 before #193**: the consumer exists before the webhook stops calling Booking (open question 3).
 4. #195 and #196, then #198, #199, #211, #213. `BookingCancelled` has two consumers (#195, #199): the one that
    ships second does not receive earlier messages (section 7). Acceptable only before the first release.
