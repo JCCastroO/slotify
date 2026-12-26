@@ -4,7 +4,8 @@
 - Date: 2026-12-26
 - Related: issue #188 (needs-design); spec `docs/specs/001-project.md` step 10 and D6. Depends on #174 (ADR 0017).
   Feeds #189, #190, #191, #192, #193, #194, #195, #196, #198, #199, #211 and #213
-- Amends: ADR 0001, 0002, 0003 and 0004 ("no new projects", section 1) and ADR 0017 (section 9)
+- Amends: ADR 0001, 0002, 0003 and 0004 ("no new projects", section 1), ADR 0015 (Q9 and section 3: `Catalog.Contracts`
+  may now reference the abstractions project, and nothing else) and ADR 0017 (section 9)
 - Builds on: ADR 0011 and 0012 (transactions port), 0016 (`version`, locks, metrics), 0017 (charges, deposit)
 - Number: **0018 is provisional.** Numbers are assigned at merge time
 - Human approval: **Approved by: [pending human review]. Date: [pending]**. Items marked **[confirmed]** were
@@ -35,6 +36,7 @@ All rows are proposals until the approval line above is filled.
 | Q13 | Refund after a cancellation **[choice]** | Payments consumes `BookingCancelled`, as ADR 0017 section 1 says (section 9) |
 | Q14 | New producer and consumer | Catalog becomes a producer (#211, `ProfessionalLinked`) and Identity a consumer (#213) |
 | Q15 | Metrics, cleanup, logs | Section 10. `last_error` holds the exception type and SqlState only |
+| Q16 | What Notifications reads when it sends **[choice]** | The address from `Identity.Contracts` (#197), plus two new reads: the booked service name from `Booking.Contracts` and the time zone from `Catalog.Contracts` (section 3, open question 10) |
 
 ## Context
 
@@ -179,6 +181,7 @@ Each handler runs one transaction of its own module:
 handler must throw when `ExecuteAsync` returns a failure**; ignoring it would mark a rolled-back message
 `processed`. #191 proves it with a test handler:
 `A_failed_transaction_result_makes_the_handler_throw_and_the_message_stays_pending`.
+Each real consumer (#194, #195, #198, #213) needs the same test for its own handler.
 
 ### 6. The dispatcher: lease, batch and timing (Q9, Q10)
 
@@ -205,7 +208,8 @@ One hosted service per producer module, on that module's table.
    values computed before the transaction (`attempts` as a number, not `+ 1`). A terminal mark (`processed` or
    `dead`) leaves `next_attempt_at` as the token and also requires `status IN ('pending', @new_status)`. So a
    rerun after an unknown commit matches its own write, and the `dead` log and counter are not skipped. A
-   retry mark moves `next_attempt_at` and requires `status = 'pending'`. No row updated means the lease was
+   retry mark moves `next_attempt_at` and requires `status = 'pending'` (if the new due time equals the token, as on a
+   frozen test clock, a rerun rewrites the same values). No row updated means the lease was
    lost, or a retry mark had already committed.
 4. Do not start a message with less than `DeliveryTimeout + LeaseMargin` of lease left (`LeaseMargin` is a
    constant 5 s). **Release** the unstarted rows with `SET next_attempt_at = @now WHERE id = ANY(@ids) AND
@@ -247,7 +251,7 @@ case #190 tests.
 
 Configuration, per module, section `<Module>:Outbox` (for example `Booking:Outbox`): `Enabled` (default true),
 `PollInterval`, `BatchSize`, `LeaseDuration`, `DeliveryTimeout`, validated at startup, including
-`LeaseDuration >= DeliveryTimeout + LeaseMargin`. As with
+`LeaseDuration > DeliveryTimeout + LeaseMargin` (keep real headroom: near equality no message ever starts). As with
 `Booking:ExpiryJob`, a disabled dispatcher logs one line and stops. Tests disable it and call `RunOnceAsync`.
 
 ### 7. Failures, dead letters and missing consumers (Q11, Q12)
@@ -284,7 +288,7 @@ delayed past the expiry of its booking is refunded, not confirmed.** Normally th
 payment made in the last minute is at risk after one failed delivery, and a long outage turns on-time payments
 into refunds. No slot is double booked.
 
-The refund is itself a message. While `PaymentConfirmed` or `DepositRefundRequested` is `dead` (or waiting for
+The refund is itself a message. While `PaymentConfirmed`, `DepositRefundRequested` or `BookingCancelled` is `dead` (or waiting for
 a consumer), the money **is** unaccounted: the charge stays `paid` although the booking is not `confirmed`,
 until someone replays it.
 
@@ -425,3 +429,4 @@ or the payload to the logger.
 8. **Retention of 30 days** and the cleanup tasks: no issue covers them. Recommendation: confirm, and create
    one task.
 9. **Numbering.** 0018 is provisional.
+10. **Two new contract reads** for the email sender (Q16). Recommendation: accept, and add them to #200.
