@@ -98,8 +98,13 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
             extensions: Extensions(code, http));
     }
 
-    private IResult Unauthorized(Exception error, string code, HttpContext http) =>
-        new BearerChallengeResult(Problem(StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", error.Message, code, http));
+    private IResult Unauthorized(Exception error, string code, HttpContext http)
+    {
+        var problem = Problem(StatusCodes.Status401Unauthorized, "Authentication failed.", "15.5.2", error.Message, code, http);
+        return http.GetEndpoint()?.Metadata.GetMetadata<SignedRequestMetadata>() is null
+            ? new BearerChallengeResult(problem)
+            : problem;
+    }
 
     private IResult RateLimited(Exception error, string code, HttpContext http)
     {
@@ -151,6 +156,8 @@ internal sealed partial class ResultProblemMapper(ApiMetrics metrics, ILogger<Re
     [GeneratedRegex(@"^(booking|catalog|payments|notifications|identity)\.(?<category>validation|business|not_found|conflict|unauthorized|rate_limited|unexpected)\.[a-z][a-z0-9_]{0,63}$")]
     private static partial Regex CodeRegex();
 }
+
+internal sealed class SignedRequestMetadata;
 
 internal sealed class BearerChallengeResult(IResult inner) : IResult
 {
