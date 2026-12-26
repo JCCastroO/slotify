@@ -17,6 +17,8 @@ internal sealed class RateLimitingOptions
     public RouteLimitOptions Register { get; set; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) };
 
     public RouteLimitOptions SignIn { get; set; } = new() { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) };
+
+    public RouteLimitOptions PixWebhook { get; set; } = new() { PermitLimit = 300, Window = TimeSpan.FromMinutes(1) };
 }
 
 internal sealed class RouteLimitOptions
@@ -33,6 +35,7 @@ internal sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiti
         var failures = new List<string>();
         Check(nameof(RateLimitingOptions.Register), options.Register, failures);
         Check(nameof(RateLimitingOptions.SignIn), options.SignIn, failures);
+        Check(nameof(RateLimitingOptions.PixWebhook), options.PixWebhook, failures);
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 

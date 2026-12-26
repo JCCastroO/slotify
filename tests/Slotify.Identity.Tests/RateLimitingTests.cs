@@ -283,6 +283,8 @@ public class RateLimitingTests(PostgresFixture postgres)
     [InlineData("Register", "Window", "1.00:00:01")]
     [InlineData("SignIn", "Window", "00:00:00")]
     [InlineData("SignIn", "Window", "soon")]
+    [InlineData("PixWebhook", "PermitLimit", "0")]
+    [InlineData("PixWebhook", "Window", "1.00:00:01")]
     public void Api_fails_at_startup_for_an_invalid_value(string route, string property, string value)
     {
         var key = $"RateLimiting:{route}:{property}";
