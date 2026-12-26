@@ -35,6 +35,7 @@ public static class PaymentsModule
         builder.Services.AddScoped<IPaymentsTransactions>(services => services.GetRequiredService<PaymentsDbContext>());
         builder.Services.AddOutboxWriter();
         builder.Services.AddScoped<IPaymentsOutbox, PaymentsOutbox>();
+        builder.Services.AddOutboxDispatcher<PaymentsOutboxTransactions>("Payments", PaymentsDbContext.Schema);
 
         return builder;
     }
