@@ -36,6 +36,8 @@ public interface IReservationRepository
         DateTimeOffset now,
         CancellationToken cancellationToken);
 
+    Task<int> ExpireAllOverduePendingAsync(DateTimeOffset now, CancellationToken cancellationToken);
+
     Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(

@@ -14,6 +14,7 @@ internal static class ApiFactory
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("Cleanup:Enabled", "false");
+            builder.UseSetting("Booking:ExpiryJob:Enabled", "false");
             builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
             builder.UseSetting("Payments:Webhook:SigningSecret", TestWebhookSecret);
             builder.UseSetting("RateLimiting:Register:PermitLimit", "10000");
