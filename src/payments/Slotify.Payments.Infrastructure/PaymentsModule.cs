@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Slotify.Payments.Application;
+using Slotify.Payments.Domain;
 using Slotify.Payments.Infrastructure.Persistence;
 
 namespace Slotify.Payments.Infrastructure;
@@ -12,9 +14,16 @@ public static class PaymentsModule
 
     public static IHostApplicationBuilder AddPaymentsModule(this IHostApplicationBuilder builder)
     {
+        builder.Services.AddPaymentsApplication();
+
         builder.Services.AddDbContext<PaymentsDbContext>((services, options) =>
             options.UsePaymentsNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)));
-        builder.EnrichNpgsqlDbContext<PaymentsDbContext>();
+        builder.EnrichNpgsqlDbContext<PaymentsDbContext>(settings => settings.DisableRetry = true);
+
+        builder.Services.AddScoped<IChargeRepository, ChargeRepository>();
+        builder.Services.AddScoped<IWebhookEvents, WebhookEvents>();
+        builder.Services.AddScoped<IPaymentsUnitOfWork>(services => services.GetRequiredService<PaymentsDbContext>());
+        builder.Services.AddScoped<IPaymentsTransactions>(services => services.GetRequiredService<PaymentsDbContext>());
 
         return builder;
     }

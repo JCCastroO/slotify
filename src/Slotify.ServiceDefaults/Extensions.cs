@@ -62,7 +62,8 @@ public static class Extensions
                     .AddMeter("Slotify.Api")
                     .AddMeter("Slotify.Identity")
                     .AddMeter("Slotify.Catalog")
-                    .AddMeter("Slotify.Booking");
+                    .AddMeter("Slotify.Booking")
+                    .AddMeter("Slotify.Payments");
             })
             .WithTracing(tracing =>
             {
