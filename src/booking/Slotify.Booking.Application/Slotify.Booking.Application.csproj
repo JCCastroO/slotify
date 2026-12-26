@@ -7,6 +7,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\building-blocks\Slotify.BuildingBlocks.Messaging\Slotify.BuildingBlocks.Messaging.csproj" />
     <ProjectReference Include="..\Slotify.Booking.Domain\Slotify.Booking.Domain.csproj" />
     <ProjectReference Include="..\Slotify.Booking.Contracts\Slotify.Booking.Contracts.csproj" />
     <ProjectReference Include="..\..\catalog\Slotify.Catalog.Contracts\Slotify.Catalog.Contracts.csproj" />

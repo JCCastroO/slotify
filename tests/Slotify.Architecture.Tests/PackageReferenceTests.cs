@@ -183,6 +183,42 @@ public class PackageReferenceTests
         Assert.False(PackageReferenceRules.IsTokenPackage("Microsoft.AspNetCore.Mvc.Testing"));
     }
 
+    [Fact]
+    public void The_messaging_abstractions_reference_no_package()
+    {
+        var packages = SolutionFiles.SourcePackageReferences();
+
+        Assert.Contains(SharedProjects.Abstractions, packages.Keys);
+        Assert.Empty(PackageReferenceRules.AbstractionsViolations(packages));
+    }
+
+    [Theory]
+    [InlineData("Microsoft.Extensions.DependencyInjection.Abstractions")]
+    [InlineData("Microsoft.EntityFrameworkCore")]
+    public void A_package_in_the_messaging_abstractions_is_a_violation(string package)
+    {
+        var violations = PackageReferenceRules.AbstractionsViolations(Check(SharedProjects.Abstractions, package));
+
+        Assert.Single(violations);
+        Assert.Contains(SharedProjects.Abstractions, violations[0]);
+    }
+
+    [Theory]
+    [InlineData("Microsoft.EntityFrameworkCore")]
+    [InlineData("Npgsql.EntityFrameworkCore.PostgreSQL")]
+    public void The_ef_core_building_block_may_reference_ef_core_and_npgsql(string package)
+    {
+        Assert.Empty(PackageReferenceRules.DataAccessViolations(Check(SharedProjects.EntityFramework, package)));
+    }
+
+    [Theory]
+    [InlineData(SharedProjects.Abstractions)]
+    [InlineData(SharedProjects.EntityFramework + ".Extra")]
+    public void Only_the_exact_ef_core_building_block_name_is_allowed_data_access(string project)
+    {
+        Assert.Single(PackageReferenceRules.DataAccessViolations(Check(project, "Microsoft.EntityFrameworkCore")));
+    }
+
     private static Dictionary<string, IReadOnlyCollection<string>> Check(string project, string package = PackageReferenceRules.OperationResult) =>
         new() { [project] = [package] };
 }

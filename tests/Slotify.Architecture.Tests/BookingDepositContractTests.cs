@@ -50,10 +50,28 @@ public class BookingDepositContractTests
     {
         var references = SolutionFiles.ModuleProjectReferences();
 
-        Assert.Empty(references["Slotify.Booking.Contracts"]);
+        Assert.Empty(ContractsReferencesBeyondAbstractions(references["Slotify.Booking.Contracts"]));
         Assert.All(
             references.Where(pair => pair.Key.StartsWith("Slotify.Payments.", StringComparison.Ordinal)).SelectMany(pair => pair.Value).Select(ProjectReferenceRules.ProjectNameOf),
             name => Assert.False(name.StartsWith("Slotify.Booking.", StringComparison.Ordinal) && name != "Slotify.Booking.Contracts", name));
         Assert.Empty(SolutionFiles.SourcePackageReferences()["Slotify.Booking.Contracts"]);
     }
+
+    [Fact]
+    public void A_reference_to_the_abstractions_is_allowed_in_booking_contracts()
+    {
+        Assert.Empty(ContractsReferencesBeyondAbstractions([$@"..\..\{SharedProjects.Abstractions}.csproj"]));
+    }
+
+    [Theory]
+    [InlineData(SharedProjects.EntityFramework)]
+    [InlineData("Slotify.Booking.Domain")]
+    [InlineData("Slotify.ServiceDefaults")]
+    public void Any_other_reference_in_booking_contracts_is_reported(string target)
+    {
+        Assert.Equal(target, Assert.Single(ContractsReferencesBeyondAbstractions([$@"..\{target}\{target}.csproj"])));
+    }
+
+    private static string[] ContractsReferencesBeyondAbstractions(IEnumerable<string> references) =>
+        [.. references.Select(ProjectReferenceRules.ProjectNameOf).Where(name => name != SharedProjects.Abstractions)];
 }

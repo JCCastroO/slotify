@@ -38,9 +38,16 @@ internal static class PackageReferenceRules
     [
         .. packagesByProject
             .Where(entry => entry.Value.Any(IsDataAccessPackage))
-            .Where(entry => entry.Key != Api
+            .Where(entry => entry.Key != Api && entry.Key != SharedProjects.EntityFramework
                 && (ProjectReferenceRules.ParseModuleProject(entry.Key) is not (_, var layer) || layer != "Infrastructure"))
-            .Select(entry => $"{entry.Key}: only module Infrastructure projects and {Api} may reference EF Core or Npgsql packages"),
+            .Select(entry => $"{entry.Key}: only module Infrastructure projects and {Api} may reference EF Core or Npgsql packages, besides {SharedProjects.EntityFramework}"),
+    ];
+
+    public static IReadOnlyList<string> AbstractionsViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> packagesByProject) =>
+    [
+        .. packagesByProject
+            .Where(entry => entry.Key == SharedProjects.Abstractions && entry.Value.Count > 0)
+            .Select(entry => $"{entry.Key}: may not reference any package, found {string.Join(", ", entry.Value)}"),
     ];
 
     public static IReadOnlyList<string> TokenPackageViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> packagesByProject) =>

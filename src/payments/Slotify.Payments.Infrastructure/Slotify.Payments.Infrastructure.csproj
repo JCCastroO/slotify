@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\building-blocks\Slotify.BuildingBlocks.Messaging\Slotify.BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\building-blocks\Slotify.BuildingBlocks.Messaging.EntityFrameworkCore\Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\Slotify.Payments.Application\Slotify.Payments.Application.csproj" />
     <ProjectReference Include="..\Slotify.Payments.Domain\Slotify.Payments.Domain.csproj" />
   </ItemGroup>

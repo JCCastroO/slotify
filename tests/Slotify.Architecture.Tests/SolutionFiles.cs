@@ -16,6 +16,15 @@ internal static class SolutionFiles
                     .Select(element => (string?)element.Attribute("Include"))
                     .OfType<string>()]);
 
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> SourceProjectReferences() =>
+        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .ToDictionary(
+                path => Path.GetFileNameWithoutExtension(path),
+                path => (IReadOnlyCollection<string>)[.. XDocument.Load(path)
+                    .Descendants("ProjectReference")
+                    .Select(element => (string?)element.Attribute("Include"))
+                    .OfType<string>()]);
+
     public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> SourcePackageReferences() =>
         Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories)
             .ToDictionary(
