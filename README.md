@@ -59,6 +59,30 @@ dotnet user-secrets set "Identity:Jwt:SigningKey" "$(openssl rand -base64 48)" -
 - Other settings, all optional: `Identity:Jwt:Issuer` (default `slotify`), `Identity:Jwt:Audience` (default `slotify-api`), `Identity:Jwt:AccessTokenLifetime` (default `01:00:00`).
 - Every test project that starts the Api sets a test-only key in its `ApiFactory`.
 
+### Signing secret for the Pix webhook
+
+The Api signs and verifies the simulated Pix webhook (HMAC-SHA256) with `Payments:Webhook:SigningSecret`. It has no default, is not generated and is never committed. The Api refuses to start, in every environment, when the secret is missing or shorter than 32 bytes (UTF-8). The error never shows the value.
+
+- Under the AppHost the secret is the parameter `pix-webhook-secret`, passed to the Api as `Payments__Webhook__SigningSecret`. **Set it once before the first run**, or the Api is not started. Use any random text of at least 32 bytes. With `aspire run`:
+
+```bash
+aspire secret set "Parameters:pix-webhook-secret" "$(openssl rand -base64 48)" --apphost src/Slotify.AppHost/Slotify.AppHost.csproj
+```
+
+- If you start the AppHost with `dotnet run`, set it in the AppHost user secrets:
+
+```bash
+dotnet user-secrets set "Parameters:pix-webhook-secret" "$(openssl rand -base64 48)" --project src/Slotify.AppHost
+```
+
+- To run the Api alone, set it in the Api user secrets:
+
+```bash
+dotnet user-secrets set "Payments:Webhook:SigningSecret" "$(openssl rand -base64 48)" --project src/Slotify.Api
+```
+
+- Every test project that starts the Api sets a test-only secret in its `ApiFactory`.
+
 ### Trusted proxies and the client address
 
 Per-client limits need the caller's address. The Api uses the connection's remote address: an IPv4-mapped IPv6 address counts as IPv4, an IPv6 address is reduced to its /64 network, and a missing address uses one shared key.
