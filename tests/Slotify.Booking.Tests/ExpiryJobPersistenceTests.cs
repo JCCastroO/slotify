@@ -103,13 +103,18 @@ public class ExpiryJobPersistenceTests(PostgresFixture postgres)
     {
         var connectionString = await MigratedAsync();
         var id = (await SeedAsync(connectionString, 1, Created))[0];
+        var alreadyOverdue = (await SeedAsync(connectionString, 1, Created.AddSeconds(-30)))[0];
         var clock = new FakeTimeProvider(Due.AddSeconds(-30));
         using var host = Build(connectionString, clock, jobEnabled: true);
         var collector = CollectExpired(host);
         await host.StartAsync();
 
-        clock.Advance(TimeSpan.FromSeconds(30));
         await collector.WaitForMeasurementsAsync(1).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(("expired", 2), await StateAsync(connectionString, alreadyOverdue));
+        Assert.Equal(("pending", 1), await StateAsync(connectionString, id));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await collector.WaitForMeasurementsAsync(2).WaitAsync(TimeSpan.FromSeconds(30));
         await host.StopAsync();
 
         Assert.Equal(("expired", 2), await StateAsync(connectionString, id));
