@@ -6,6 +6,13 @@ internal static class FrameworkReferenceRules
 
     private static readonly string[] RestrictedLayers = ["Domain", "Contracts"];
 
+    public static IReadOnlyList<string> AbstractionsViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> frameworksByProject) =>
+    [
+        .. frameworksByProject
+            .Where(entry => entry.Key == SharedProjects.Abstractions && entry.Value.Count > 0)
+            .Select(entry => $"{entry.Key}: may not reference any framework, found {string.Join(", ", entry.Value)}"),
+    ];
+
     public static IReadOnlyList<string> AspNetCoreViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> frameworksByProject) =>
     [
         .. frameworksByProject

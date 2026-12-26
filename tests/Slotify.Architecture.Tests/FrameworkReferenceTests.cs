@@ -62,6 +62,24 @@ public class FrameworkReferenceTests
         Assert.Empty(FrameworkReferenceRules.AspNetCoreViolations(Check(project)));
     }
 
+    [Fact]
+    public void The_messaging_abstractions_reference_no_framework()
+    {
+        var frameworks = SolutionFiles.SourceFrameworkReferences();
+
+        Assert.Contains(SharedProjects.Abstractions, frameworks.Keys);
+        Assert.Empty(FrameworkReferenceRules.AbstractionsViolations(frameworks));
+    }
+
+    [Fact]
+    public void A_framework_in_the_messaging_abstractions_is_a_violation()
+    {
+        var violations = FrameworkReferenceRules.AbstractionsViolations(Check(SharedProjects.Abstractions));
+
+        Assert.Single(violations);
+        Assert.Contains(SharedProjects.Abstractions, violations[0]);
+    }
+
     private static Dictionary<string, IReadOnlyCollection<string>> Check(string project) =>
         new() { [project] = [FrameworkReferenceRules.AspNetCore] };
 }

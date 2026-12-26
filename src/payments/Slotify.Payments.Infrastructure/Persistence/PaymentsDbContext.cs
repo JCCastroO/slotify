@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using OperationResult;
+using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.Outbox;
 using Slotify.Payments.Application;
 using Slotify.Payments.Domain;
 
@@ -77,6 +78,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaymentsDbContext).Assembly);
+        modelBuilder.ApplyOutbox(Schema);
     }
 
     private static bool TryGetConflict(DbUpdateException exception, out PaymentsException conflict)

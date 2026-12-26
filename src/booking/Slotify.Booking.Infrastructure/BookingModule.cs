@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore;
 using Slotify.Booking.Application;
 using Slotify.Booking.Domain;
 using Slotify.Booking.Infrastructure.Persistence;
@@ -39,6 +40,8 @@ public static class BookingModule
         builder.Services.AddScoped<IIdempotencyKeys, IdempotencyKeys>();
         builder.Services.AddScoped<IBookingUnitOfWork>(services => services.GetRequiredService<BookingDbContext>());
         builder.Services.AddScoped<IBookingTransactions>(services => services.GetRequiredService<BookingDbContext>());
+        builder.Services.AddOutboxWriter();
+        builder.Services.AddScoped<IBookingOutbox, BookingOutbox>();
 
         return builder;
     }

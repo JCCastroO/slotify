@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore;
 using Slotify.Payments.Application;
 using Slotify.Payments.Domain;
 using Slotify.Payments.Infrastructure.Persistence;
@@ -32,6 +33,8 @@ public static class PaymentsModule
         builder.Services.AddScoped<IWebhookEvents, WebhookEvents>();
         builder.Services.AddScoped<IPaymentsUnitOfWork>(services => services.GetRequiredService<PaymentsDbContext>());
         builder.Services.AddScoped<IPaymentsTransactions>(services => services.GetRequiredService<PaymentsDbContext>());
+        builder.Services.AddOutboxWriter();
+        builder.Services.AddScoped<IPaymentsOutbox, PaymentsOutbox>();
 
         return builder;
     }

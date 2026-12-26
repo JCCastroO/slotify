@@ -34,6 +34,10 @@
     <Project Path="src/payments/Slotify.Payments.Domain/Slotify.Payments.Domain.csproj" />
     <Project Path="src/payments/Slotify.Payments.Infrastructure/Slotify.Payments.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/07 - Building Blocks/">
+    <Project Path="src/building-blocks/Slotify.BuildingBlocks.Messaging.EntityFrameworkCore/Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.csproj" />
+    <Project Path="src/building-blocks/Slotify.BuildingBlocks.Messaging/Slotify.BuildingBlocks.Messaging.csproj" />
+  </Folder>
   <Folder Name="/10 - Tests/">
     <Project Path="tests/Slotify.Booking.Tests/Slotify.Booking.Tests.csproj" />
     <Project Path="tests/Slotify.Catalog.Tests/Slotify.Catalog.Tests.csproj" />

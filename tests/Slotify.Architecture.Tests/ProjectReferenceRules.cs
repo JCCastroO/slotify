@@ -51,6 +51,37 @@ internal static partial class ProjectReferenceRules
         return violations;
     }
 
+    public static IReadOnlyList<string> SharedProjectViolations(IReadOnlyDictionary<string, IReadOnlyCollection<string>> referencesByProject) =>
+    [
+        .. referencesByProject.SelectMany(entry => entry.Value
+            .Select(ProjectNameOf)
+            .Where(target => !MayReference(entry.Key, target))
+            .Select(target => $"{entry.Key} -> {target}: not allowed by the shared project rules")),
+    ];
+
+    private static bool MayReference(string project, string target)
+    {
+        if (project == SharedProjects.Abstractions)
+        {
+            return false;
+        }
+
+        if (project == SharedProjects.EntityFramework)
+        {
+            return target == SharedProjects.Abstractions;
+        }
+
+        if (!SharedProjects.All.Contains(target))
+        {
+            return true;
+        }
+
+        var layer = ParseModuleProject(project)?.Layer;
+        return project == "Slotify.Api"
+            || layer == "Infrastructure"
+            || (target == SharedProjects.Abstractions && layer is "Application" or "Contracts");
+    }
+
     [GeneratedRegex(@"^Slotify\.(?<module>[^.]+)\.(?<layer>Domain|Application|Infrastructure|Contracts)$")]
     private static partial Regex ModuleProjectRegex();
 }

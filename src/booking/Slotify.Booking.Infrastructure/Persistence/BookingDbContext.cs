@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using OperationResult;
+using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.Outbox;
 using Slotify.Booking.Application;
 using Slotify.Booking.Domain;
 
@@ -78,6 +79,7 @@ internal sealed class BookingDbContext(DbContextOptions<BookingDbContext> option
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.HasPostgresExtension("btree_gist");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BookingDbContext).Assembly);
+        modelBuilder.ApplyOutbox(Schema);
     }
 
     private static bool TryGetConflict(DbUpdateException exception, out BookingException conflict)

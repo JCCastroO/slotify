@@ -123,7 +123,7 @@ public class ChargePersistenceTests(PostgresFixture postgres)
 
         Assert.Equal(["pk_charges", "pk_webhook_events", "ux_charges_booking_id", "ux_charges_txid"], indexes);
         Assert.Equal(
-            ["ck_charges_amount", "ck_charges_paid", "ck_charges_status", "ck_charges_version", "ck_webhook_events_event_id"],
+            ["ck_charges_amount", "ck_charges_paid", "ck_charges_status", "ck_charges_version", "ck_outbox_messages_status", "ck_webhook_events_event_id"],
             checks);
     }
 

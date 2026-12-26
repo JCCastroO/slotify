@@ -1,4 +1,6 @@
-﻿namespace Slotify.Architecture.Tests;
+﻿using System.Reflection;
+
+namespace Slotify.Architecture.Tests;
 
 public class AssemblyGuardTests
 {
@@ -47,5 +49,31 @@ public class AssemblyGuardTests
         Assert.True(
             strays.Length == 0,
             $"Types in {root} must live in namespace {root} or below. Found: {string.Join(", ", strays)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(SharedProjects.Names), MemberType = typeof(SharedProjects))]
+    public void Shared_assembly_has_its_marker_type(string project)
+    {
+        Assert.NotNull(Assembly.Load(project).GetType($"{project}.AssemblyReference"));
+    }
+
+    [Theory]
+    [MemberData(nameof(SharedProjects.Names), MemberType = typeof(SharedProjects))]
+    public void Shared_types_live_in_the_namespace_of_their_project(string project)
+    {
+        var types = Assembly.Load(project).GetTypes().Where(type => !Modules.IsCompilerGenerated(type)).ToArray();
+
+        Assert.NotEmpty(types);
+
+        var strays = types
+            .Where(type => !Modules.IsInNamespace(project, type.Namespace))
+            .Select(type => type.FullName)
+            .Order()
+            .ToArray();
+
+        Assert.True(
+            strays.Length == 0,
+            $"Types in {project} must live in namespace {project} or below. Found: {string.Join(", ", strays)}");
     }
 }
