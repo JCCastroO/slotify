@@ -303,6 +303,9 @@ public class CancelBookingHandlerTests
         public Task<int> ExpireOverduePendingAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, DateTimeOffset now, CancellationToken cancellationToken) =>
             Task.FromResult(0);
 
+        public Task<int> ExpireAllOverduePendingAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<BusyPeriod>> ListBusyPeriodsAsync(

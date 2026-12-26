@@ -233,6 +233,9 @@ public partial class BookingExclusionConstraintTests(PostgresFixture postgres)
         public Task<int> ExpireOverduePendingAsync(Guid professionalId, DateTimeOffset start, DateTimeOffset end, Guid? excludingBookingId, DateTimeOffset now, CancellationToken cancellationToken) =>
             inner.ExpireOverduePendingAsync(professionalId, start, end, excludingBookingId, now, cancellationToken);
 
+        public Task<int> ExpireAllOverduePendingAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.ExpireAllOverduePendingAsync(now, cancellationToken);
+
         public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
             keepLock ? inner.LockProfessionalAsync(professionalId, cancellationToken) : Task.CompletedTask;
 

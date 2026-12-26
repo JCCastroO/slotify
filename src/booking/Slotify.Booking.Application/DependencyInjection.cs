@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddSingleton<BookingMetrics>();
         services.AddScoped<IBookingDepositContract, BookingDepositContract>();
         services.AddScoped<IIdempotencyKeyCleanup, IdempotencyKeyCleanup>();
+        services.AddScoped<IOverdueBookingExpiry, OverdueBookingExpiry>();
         services.AddSingleton<IBookingDeadlockRetryRecorder>(provider => provider.GetRequiredService<BookingMetrics>());
         return services.AddMediatR(configuration =>
             configuration.RegisterServicesFromAssembly(typeof(AssemblyReference).Assembly));

@@ -85,18 +85,23 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
         var startUtc = start.ToUniversalTime();
         var endUtc = end.ToUniversalTime();
         var nowUtc = now.ToUniversalTime();
-        return context.Reservations
-            .Where(reservation => reservation.ProfessionalId == professionalId
+        return ExpireAsync(
+            context.Reservations.Where(reservation => reservation.ProfessionalId == professionalId
                 && reservation.Id != excludingBookingId
                 && reservation.StartsAt < endUtc
                 && reservation.EndsAt > startUtc
                 && reservation.Status == ReservationStatus.Pending
-                && reservation.ExpiresAt <= nowUtc)
-            .ExecuteUpdateAsync(
-                updates => updates
-                    .SetProperty(reservation => reservation.Status, ReservationStatus.Expired)
-                    .SetProperty(reservation => reservation.Version, reservation => reservation.Version + 1),
-                cancellationToken);
+                && reservation.ExpiresAt <= nowUtc),
+            cancellationToken);
+    }
+
+    public Task<int> ExpireAllOverduePendingAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var nowUtc = now.ToUniversalTime();
+        return ExpireAsync(
+            context.Reservations.Where(reservation => reservation.Status == ReservationStatus.Pending
+                && reservation.ExpiresAt <= nowUtc),
+            cancellationToken);
     }
 
     public Task LockProfessionalAsync(Guid professionalId, CancellationToken cancellationToken) =>
@@ -126,4 +131,11 @@ internal sealed class ReservationRepository(BookingDbContext context) : IReserva
             .Select(reservation => new BusyPeriod(reservation.ProfessionalId, reservation.StartsAt, reservation.EndsAt))
             .ToListAsync(cancellationToken);
     }
+
+    private static Task<int> ExpireAsync(IQueryable<Reservation> overdue, CancellationToken cancellationToken) =>
+        overdue.ExecuteUpdateAsync(
+            updates => updates
+                .SetProperty(reservation => reservation.Status, ReservationStatus.Expired)
+                .SetProperty(reservation => reservation.Version, reservation => reservation.Version + 1),
+            cancellationToken);
 }
