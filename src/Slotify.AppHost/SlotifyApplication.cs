@@ -13,6 +13,9 @@ public static class SlotifyApplication
     public const string JwtSigningKeySetting = "Identity__Jwt__SigningKey";
     public const int JwtSigningKeyLength = 64;
 
+    public const string PixWebhookSecretParameterName = "pix-webhook-secret";
+    public const string PixWebhookSecretSetting = "Payments__Webhook__SigningSecret";
+
     public const string HealthEndpointName = "health";
     public const string HealthPortSetting = "Health__InternalPort";
     public const string ReadyPath = "/health/ready";
@@ -34,8 +37,11 @@ public static class SlotifyApplication
             secret: true,
             persist: true);
 
+        var pixWebhookSecret = builder.AddParameter(PixWebhookSecretParameterName, secret: true);
+
         return builder.AddDotnetProject(ApiName, apiProjectPath)
             .WithEnvironment(JwtSigningKeySetting, jwtSigningKey)
+            .WithEnvironment(PixWebhookSecretSetting, pixWebhookSecret)
             .WithReference(database)
             .WaitFor(database)
             .DisableForwardedHeaders()

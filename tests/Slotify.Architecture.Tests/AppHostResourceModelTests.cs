@@ -108,6 +108,56 @@ public class AppHostResourceModelTests
     }
 
     [Fact]
+    public void Pix_webhook_secret_is_a_secret_parameter_without_a_default_value()
+    {
+        var model = CreateModel();
+
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.PixWebhookSecretParameterName);
+
+        Assert.Equal("pix-webhook-secret", parameter.Name);
+        Assert.True(parameter.Secret);
+        Assert.Null(parameter.Default);
+    }
+
+    [Fact]
+    public async Task Missing_pix_webhook_secret_fails_with_a_message_that_names_the_configuration_key()
+    {
+        var builder = DistributedApplication.CreateBuilder();
+        builder.Configuration["Parameters:pix-webhook-secret"] = null;
+        builder.AddSlotify(Path.Combine(SolutionFiles.Root, "src", "Slotify.Api", "Slotify.Api.csproj"));
+        var parameter = Assert.Single(
+            builder.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.PixWebhookSecretParameterName);
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(
+            async () => await parameter.GetValueAsync(CancellationToken.None));
+
+        Assert.Contains("Parameters:pix-webhook-secret", failure.Message);
+    }
+
+    [Fact]
+    public async Task Api_receives_the_pix_webhook_secret_parameter_as_its_setting()
+    {
+        var model = CreateModel();
+        var api = Assert.Single(model.Resources.OfType<DotnetProjectResource>());
+        var parameter = Assert.Single(
+            model.Resources.OfType<ParameterResource>(),
+            resource => resource.Name == SlotifyApplication.PixWebhookSecretParameterName);
+
+        var environment = new Dictionary<string, object>();
+        var context = new EnvironmentCallbackContext(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run), environmentVariables: environment);
+        foreach (var annotation in api.Annotations.OfType<EnvironmentCallbackAnnotation>())
+        {
+            await annotation.Callback(context);
+        }
+
+        Assert.Equal("Payments__Webhook__SigningSecret", SlotifyApplication.PixWebhookSecretSetting);
+        Assert.Same(parameter, environment[SlotifyApplication.PixWebhookSecretSetting]);
+    }
+
+    [Fact]
     public void Api_disables_the_automatic_forwarded_headers_mode()
     {
         var model = CreateModel();
