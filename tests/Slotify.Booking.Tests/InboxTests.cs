@@ -87,6 +87,7 @@ public class InboxTests(PostgresFixture postgres)
 
         await Dispatcher(host).RunOnceAsync(default);
 
+        Assert.Equal([First], probe.Runs);
         var row = await RowAsync(connectionString, id);
         Assert.Equal(("pending", 1, "System.InvalidOperationException"), (row.Status, row.Attempts, row.LastError));
         Assert.Null(row.ProcessedAt);
