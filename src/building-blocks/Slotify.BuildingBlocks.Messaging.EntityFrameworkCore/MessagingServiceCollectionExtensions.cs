@@ -1,5 +1,8 @@
+using System.Diagnostics.Metrics;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.Inbox;
 using Slotify.BuildingBlocks.Messaging.EntityFrameworkCore.Outbox;
 
 namespace Slotify.BuildingBlocks.Messaging.EntityFrameworkCore;
@@ -54,6 +57,19 @@ public static class MessagingServiceCollectionExtensions
         services.TryAddScoped<TTransactions>();
         services.AddSingleton(new OutboxModule<TTransactions>(module, schema));
         services.AddHostedService<OutboxDispatcher<TTransactions>>();
+        return services;
+    }
+
+    public static IServiceCollection AddInbox<TContext>(this IServiceCollection services, string module, string schema)
+        where TContext : DbContext
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(provider => new InboxModule<TContext>(
+            schema, new InboxMetrics(provider.GetRequiredService<IMeterFactory>(), module)));
+        services.AddScoped(provider => new InboxWriter<TContext>(
+            provider.GetRequiredService<TContext>(),
+            provider.GetRequiredService<InboxModule<TContext>>(),
+            provider.GetRequiredService<TimeProvider>()));
         return services;
     }
 
