@@ -9,4 +9,15 @@ public static class PaymentsErrors
 
     public static PaymentsException ChargeAlreadyExists { get; } =
         new("payments.conflict.charge_already_exists", "A charge already exists for this booking.");
+
+    public static PaymentsException InvalidRequest { get; } = new(
+        "payments.validation.invalid_request",
+        "The request is not valid.",
+        new Dictionary<string, string[]> { ["bookingId"] = ["The booking id is not a valid GUID."] });
+
+    public static PaymentsException BookingNotFound { get; } =
+        new("payments.not_found.booking", "The booking was not found.");
+
+    public static PaymentsException BookingNotActive { get; } =
+        new("payments.conflict.booking_not_active", "The booking is no longer pending, so it cannot receive a deposit.");
 }
