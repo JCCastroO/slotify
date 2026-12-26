@@ -21,7 +21,12 @@ public static class BookingModule
             .Validate(options => options.IsValid, "Booking idempotency key cleanup needs a positive Retention and BatchSize.")
             .ValidateOnStart();
         builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<IdempotencyKeyCleanupOptions>>().Value);
+        builder.Services.AddOptions<ExpireOverdueBookingsOptions>()
+            .BindConfiguration(ExpireOverdueBookingsOptions.SectionName)
+            .Validate(options => options.IsValid, "Booking:ExpiryJob:Interval must be between 1 second and 1 day.")
+            .ValidateOnStart();
         builder.Services.AddBookingApplication();
+        builder.Services.AddHostedService<ExpireOverdueBookingsService>();
         builder.Services.AddCleanupTask<IdempotencyKeyCleanupTask>();
 
         builder.Services.AddDbContext<BookingDbContext>((services, options) =>
