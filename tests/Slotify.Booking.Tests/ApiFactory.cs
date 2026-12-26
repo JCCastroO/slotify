@@ -7,12 +7,15 @@ internal static class ApiFactory
 {
     internal const string TestSigningKey = "test-only-signing-key-not-for-production-0123456789";
 
+    internal const string TestWebhookSecret = "test-only-pix-webhook-secret-not-for-production-0123456789";
+
     public static WebApplicationFactory<Program> Create(string environment, string? connectionString = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("Cleanup:Enabled", "false");
             builder.UseSetting("Identity:Jwt:SigningKey", TestSigningKey);
+            builder.UseSetting("Payments:Webhook:SigningSecret", TestWebhookSecret);
             if (connectionString is not null)
             {
                 builder.UseSetting("ConnectionStrings:slotify", connectionString);

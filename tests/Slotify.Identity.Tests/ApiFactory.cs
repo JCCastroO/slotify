@@ -7,6 +7,8 @@ internal static class ApiFactory
 {
     public const string TestSigningKey = "test-only-signing-key-not-for-production-0123456789";
 
+    public const string TestWebhookSecret = "test-only-pix-webhook-secret-not-for-production-0123456789";
+
     public const string RaisedPermitLimit = "10000";
 
     public static WebApplicationFactory<Program> Create(string environment, string? connectionString = null, string? signingKey = TestSigningKey) =>
@@ -14,6 +16,7 @@ internal static class ApiFactory
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("Cleanup:Enabled", "false");
+            builder.UseSetting("Payments:Webhook:SigningSecret", TestWebhookSecret);
             builder.UseSetting("RateLimiting:Register:PermitLimit", RaisedPermitLimit);
             builder.UseSetting("RateLimiting:SignIn:PermitLimit", RaisedPermitLimit);
             if (signingKey is not null)

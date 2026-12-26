@@ -15,6 +15,9 @@ public static class PaymentsErrors
         "The request is not valid.",
         new Dictionary<string, string[]> { ["bookingId"] = ["The booking id is not a valid GUID."] });
 
+    public static PaymentsException InvalidSignature { get; } =
+        new("payments.unauthorized.invalid_signature", "The request signature is not valid.");
+
     public static PaymentsException BookingNotFound { get; } =
         new("payments.not_found.booking", "The booking was not found.");
 

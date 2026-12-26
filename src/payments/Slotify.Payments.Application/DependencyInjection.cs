@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<PaymentsMetrics>();
         services.AddSingleton<IPixProvider, SimulatedPixProvider>();
+        services.AddSingleton<PixWebhookSigner>();
         return services.AddMediatR(configuration =>
             configuration.RegisterServicesFromAssembly(typeof(AssemblyReference).Assembly));
     }

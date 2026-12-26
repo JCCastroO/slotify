@@ -18,6 +18,7 @@ public class HealthRealKestrelTests(PostgresFixture postgres)
         {
             builder.UseEnvironment(Environments.Production);
             builder.UseSetting("Identity:Jwt:SigningKey", "test-only-signing-key-not-for-production-0123456789");
+            builder.UseSetting("Payments:Webhook:SigningSecret", ApiFactory.TestWebhookSecret);
             builder.UseSetting("ConnectionStrings:slotify", postgres.CreateDatabaseAsync().GetAwaiter().GetResult());
             builder.UseSetting("urls", $"http://127.0.0.1:{publicPort}");
             builder.UseSetting("Health:InternalPort", internalPort.ToString());
