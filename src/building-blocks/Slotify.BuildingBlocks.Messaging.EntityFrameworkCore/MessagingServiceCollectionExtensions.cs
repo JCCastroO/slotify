@@ -20,6 +20,43 @@ public static class MessagingServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddIntegrationEventConsumer<TEvent, THandler>(this IServiceCollection services, string name)
+        where TEvent : IIntegrationEvent
+        where THandler : class, IIntegrationEventHandler<TEvent>
+    {
+        var consumer = IntegrationEventConsumer.For<TEvent, THandler>(name);
+        if (services.Any(descriptor => !descriptor.IsKeyedService
+            && descriptor.ImplementationInstance is IntegrationEventConsumer registered
+            && registered.Name == name))
+        {
+            throw new InvalidOperationException($"Integration event consumer '{name}' is already registered.");
+        }
+
+        services.TryAddScoped<THandler>();
+        services.AddSingleton(consumer);
+        return services;
+    }
+
+    public static IServiceCollection AddOutboxDispatcher<TTransactions>(
+        this IServiceCollection services, string module, string schema)
+        where TTransactions : class, IOutboxTransactions
+    {
+        var section = $"{module}:{OutboxOptions.SectionSuffix}";
+        services.AddOptions<OutboxOptions>(module)
+            .BindConfiguration(section)
+            .Validate(
+                options => options.IsValid,
+                $"{section} needs PollInterval between 100 ms and 1 hour, BatchSize between 1 and {OutboxOptions.MaxBatchSize}, "
+                + $"and LeaseDuration (at most 1 day) longer than a positive DeliveryTimeout plus {OutboxOptions.LeaseMargin.TotalSeconds} s.")
+            .ValidateOnStart();
+        GetOrAddRegistry(services);
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<TTransactions>();
+        services.AddSingleton(new OutboxModule<TTransactions>(module, schema));
+        services.AddHostedService<OutboxDispatcher<TTransactions>>();
+        return services;
+    }
+
     // An instance, so a duplicate registration throws while the host is being built.
     private static IntegrationEventRegistry GetOrAddRegistry(IServiceCollection services)
     {

@@ -55,6 +55,7 @@ public class ExpiryJobPersistenceTests(PostgresFixture postgres)
         builder.Configuration["ConnectionStrings:slotify"] = connectionString;
         builder.Configuration["Cleanup:Enabled"] = "false";
         builder.Configuration["Booking:ExpiryJob:Enabled"] = jobEnabled.ToString();
+        builder.Configuration["Booking:Outbox:Enabled"] = "false";
         builder.AddBookingModule();
         builder.Services.AddSingleton(clock);
         return builder.Build();
