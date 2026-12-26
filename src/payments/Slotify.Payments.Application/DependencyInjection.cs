@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddSingleton<PaymentsMetrics>();
         services.AddSingleton<IPixProvider, SimulatedPixProvider>();
         services.AddSingleton<PixWebhookSigner>();
+        services.AddSingleton<IPixWebhookVerifier>(provider => provider.GetRequiredService<PixWebhookSigner>());
         return services.AddMediatR(configuration =>
             configuration.RegisterServicesFromAssembly(typeof(AssemblyReference).Assembly));
     }

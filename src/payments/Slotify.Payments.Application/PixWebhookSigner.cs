@@ -14,11 +14,11 @@ internal sealed class PixWebhookSigner(
     PixWebhookKey key,
     TimeProvider timeProvider,
     PaymentsMetrics metrics,
-    ILogger<PixWebhookSigner> logger)
+    ILogger<PixWebhookSigner> logger) : IPixWebhookVerifier
 {
-    public const string TimestampHeader = "X-Timestamp";
+    public const string TimestampHeader = IPixWebhookVerifier.TimestampHeader;
 
-    public const string SignatureHeader = "X-Signature";
+    public const string SignatureHeader = IPixWebhookVerifier.SignatureHeader;
 
     public const string MissingHeaderReason = "missing_header";
 

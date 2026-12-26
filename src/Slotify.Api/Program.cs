@@ -34,6 +34,7 @@ builder.Services.AddSwaggerGen(options =>
     options.AddSlotsExamples();
     options.AddIdempotencyKeyHeader();
     options.AddBookingStatusEnum();
+    options.AddPixWebhookContract();
 });
 builder.Services.AddResultProblemDetails();
 builder.Services.AddRolePolicies();
@@ -87,6 +88,7 @@ app.MapBookingReschedule();
 app.MapBookingList();
 app.MapBookingListBusiness();
 app.MapPaymentsDeposit();
+app.MapPaymentsWebhook();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();

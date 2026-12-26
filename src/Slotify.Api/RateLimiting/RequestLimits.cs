@@ -14,6 +14,8 @@ internal static class RequestLimits
 
     public const string SignInPolicy = "sign-in";
 
+    public const string PixWebhookPolicy = "pix-webhook";
+
     public const string ErrorCode = "rate_limited";
 
     public const string Title = "Too many requests.";
@@ -38,6 +40,7 @@ internal static class RequestLimits
         options.OnRejected = WriteRejectionAsync;
         options.AddPolicy(RegisterPolicy, context => Partition(context, limits.Value.Register));
         options.AddPolicy(SignInPolicy, context => Partition(context, limits.Value.SignIn));
+        options.AddPolicy(PixWebhookPolicy, context => Partition(context, limits.Value.PixWebhook));
     }
 
     private static RateLimitPartition<string> Partition(HttpContext context, RouteLimitOptions limit) =>
