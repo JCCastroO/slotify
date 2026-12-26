@@ -20,4 +20,9 @@ public static class ResultHttpExtensions
         result.TryGetValue(out var value)
             ? onSuccess(value)
             : http.RequestServices.GetRequiredService<ResultProblemMapper>().Map(result.Exception, http);
+
+    public static IResult ToHttpResult(this Result result, HttpContext http) =>
+        result.IsSuccess
+            ? TypedResults.Ok()
+            : http.RequestServices.GetRequiredService<ResultProblemMapper>().Map(result.Exception, http);
 }

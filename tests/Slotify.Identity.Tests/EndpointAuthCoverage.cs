@@ -12,6 +12,7 @@ internal static class EndpointAuthCoverage
         "/v1/identity/sign-in",
         "/v1/booking/ping",
         "/health/live",
+        // The Pix provider has no token; the HMAC signature over the raw body authenticates it.
         "/v1/payments/webhooks/pix",
     ];
 
