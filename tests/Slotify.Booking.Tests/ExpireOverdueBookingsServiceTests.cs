@@ -130,10 +130,19 @@ public class ExpireOverdueBookingsServiceTests
         await service.StartAsync(default);
         await WaitForAsync(() => expiry.Runs.Count == 1);
 
-        await service.StopAsync(default);
-        await service.ExecuteTask!;
+        await service.StopAsync(default).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Empty(Records);
+        if (!surfacesAsAnotherException)
+        {
+            Assert.Empty(Records);
+            return;
+        }
+
+        var record = Assert.Single(Records);
+        Assert.Equal(LogLevel.Debug, record.Level);
+        Assert.IsType<InvalidOperationException>(record.Exception);
+        Assert.NotEqual(Guid.Empty, RunId(record));
     }
 
     [Fact]
@@ -143,7 +152,7 @@ public class ExpireOverdueBookingsServiceTests
         var service = Create(Scopes(expiry), enabled: false);
 
         await service.StartAsync(default);
-        await service.ExecuteTask!;
+        await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
         clock.Advance(TimeSpan.FromMinutes(5));
 
         Assert.Empty(expiry.Runs);

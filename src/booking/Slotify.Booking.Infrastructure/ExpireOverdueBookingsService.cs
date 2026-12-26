@@ -43,8 +43,12 @@ internal sealed partial class ExpireOverdueBookingsService(
                 LogExpired(runId, expired);
             }
         }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested)
+        {
+            LogFailedWhileStopping(exception, runId);
         }
         catch (Exception exception)
         {
@@ -72,4 +76,7 @@ internal sealed partial class ExpireOverdueBookingsService(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Booking expiry run {RunId} failed")]
     private partial void LogFailed(Exception exception, Guid runId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Booking expiry run {RunId} failed while stopping")]
+    private partial void LogFailedWhileStopping(Exception exception, Guid runId);
 }
