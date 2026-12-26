@@ -86,6 +86,7 @@ app.MapBookingCancel();
 app.MapBookingReschedule();
 app.MapBookingList();
 app.MapBookingListBusiness();
+app.MapPaymentsDeposit();
 app.MapIdentityRegister();
 app.MapIdentitySignIn();
 app.MapIdentityMe();
